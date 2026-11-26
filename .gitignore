@@ -1,0 +1,8 @@
+node_modules/
+dist/
+keys/
+*.pem
+*.clove
+*.trenza
+*.log
+.DS_Store

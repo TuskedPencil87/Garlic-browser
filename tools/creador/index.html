@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Creador de páginas .clove — Garlic</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">G</span> Creador <span class="brand-dim">/ cápsulas .clove</span></div>
+    <label class="top-field">Nombre
+      <input id="project-name" type="text" spellcheck="false" placeholder="Mi cápsula">
+    </label>
+    <div class="top-actions">
+      <button id="btn-load" title="Abrir un proyecto guardado">Abrir</button>
+      <button id="btn-export" class="primary" title="Descargar el proyecto editable (.json)">Descargar proyecto</button>
+      <button id="btn-preview" title="Mostrar u ocultar la vista previa">Vista previa</button>
+      <button id="btn-help" title="Cómo convertir el proyecto en .clove">¿Cómo generar .clove?</button>
+    </div>
+    <input id="load-file" class="hidden" type="file" accept=".json,application/json">
+  </header>
+
+  <div class="workspace">
+    <aside class="palette" id="palette" aria-label="Piezas disponibles"></aside>
+
+    <section class="canvas-pane">
+      <div class="canvas-bar">
+        <span id="canvas-title">Lienzo</span>
+        <span class="canvas-hint">Arrastra piezas aquí · clic para seleccionar · arrastra el tirador para reordenar</span>
+        <button id="btn-clear" class="danger-ghost" title="Vaciar el lienzo">Vaciar</button>
+      </div>
+      <div id="canvas" class="canvas"></div>
+      <div id="preview-wrap" class="preview-wrap hidden">
+        <div class="preview-bar"><span>Vista previa</span><button id="preview-reload" title="Actualizar">⟳</button></div>
+        <iframe id="preview" title="Vista previa de la página" sandbox="allow-scripts allow-forms"></iframe>
+      </div>
+    </section>
+
+    <aside class="inspector">
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="props" role="tab">Propiedades</button>
+        <button class="tab" data-tab="css" role="tab">CSS</button>
+        <button class="tab" data-tab="js" role="tab">JS</button>
+        <button class="tab" data-tab="config" role="tab">Ajustes .clove</button>
+      </nav>
+
+      <div class="tab-panel" id="tab-props">
+        <div id="props-content" class="props-content"></div>
+      </div>
+
+      <div class="tab-panel hidden" id="tab-css">
+        <p class="panel-note">El CSS base ya incluye tipografía, botones, tarjetas, columnas y formularios. Escribe aquí solo lo que quieras <strong>sobrescribir</strong>; se añade después del base.</p>
+        <textarea id="css-editor" class="code-editor" spellcheck="false" placeholder="/* Ejemplo */\nbody { background: #fcfaf5; }"></textarea>
+      </div>
+
+      <div class="tab-panel hidden" id="tab-js">
+        <p class="panel-note">Este código se inserta al final de la página. En Garlic, una cápsula solo ejecuta JavaScript si tiene el permiso <code>read:dom</code> en el diente correcto (actívalo en <strong>Ajustes .clove</strong>).</p>
+        <textarea id="js-editor" class="code-editor" spellcheck="false" placeholder="document.querySelector('h1').textContent = 'Hola';"></textarea>
+      </div>
+
+      <div class="tab-panel hidden" id="tab-config">
+        <div class="config-grid">
+          <label>Id del paquete
+            <input id="cfg-id" type="text" spellcheck="false" placeholder="mi-capsula">
+            <small>minúsculas, números y guiones; 2–64 caracteres.</small>
+          </label>
+          <label>Versión
+            <input id="cfg-version" type="text" spellcheck="false" placeholder="1.0.0">
+          </label>
+          <label>Tipo
+            <select id="cfg-type">
+              <option value="capsule">capsule (página clove://)</option>
+              <option value="extension">extension</option>
+            </select>
+          </label>
+        </div>
+
+        <fieldset>
+          <legend>Dientes declarados</legend>
+          <div id="cfg-cloves" class="check-list"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Permisos</legend>
+          <div id="cfg-permissions" class="check-list"></div>
+          <label class="checkbox-row">
+            <input id="cfg-js" type="checkbox">
+            <span>Habilitar JavaScript en Garlic <small>(añade <code>read:dom</code>; requiere al menos un diente)</small></span>
+          </label>
+        </fieldset>
+
+        <label class="stacked">CSS adicional del diente (hook <code>peel:structure</code>)
+          <textarea id="cfg-peelcss" class="small-editor" spellcheck="false" placeholder="[class*=newsletter] { display: none !important; }"></textarea>
+        </label>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="statusbar">
+    <span id="status">Listo.</span>
+    <span id="counts"></span>
+  </footer>
+
+  <div id="help" class="modal hidden">
+    <div class="dialog wide">
+      <h2>De proyecto editable a archivo .clove</h2>
+      <ol>
+        <li>Pulsa <strong>Descargar proyecto</strong>. Se guarda un <code>.json</code> con el diseño, el CSS, el JS y la configuración.</li>
+        <li>Desde la raíz de <em>Garlic browser</em>, ejecuta:</li>
+      </ol>
+      <pre id="help-command"></pre>
+      <div class="dialog-actions">
+        <button id="help-copy">Copiar comando</button>
+        <button id="help-close" class="primary">Entendido</button>
+      </div>
+      <p class="help-foot">Por defecto se usa <code>keys/dev-private.pem</code>. Puedes pasar una tercera ruta con otra clave privada Ed25519. Después añade la pública desde el botón <strong>Clave</strong> de Garlic y abre <code>clove://&lt;id&gt;/</code>.</p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

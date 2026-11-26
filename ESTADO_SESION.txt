@@ -1,0 +1,343 @@
+================================================================================
+GARLIC BROWSER - ESTADO PARA CONTINUAR EN OTRA SESION
+================================================================================
+Fecha: 2026-11-25
+Proyecto: C:\Users\PC-2\3D Objects\Garlic browser
+Plan original: C:\Users\PC-2\.opencode\plan\garlic.md
+
+--------------------------------------------------------------------------------
+1. TESIS Y DECISIONES DE DISEÑO
+--------------------------------------------------------------------------------
+Un navegador que elimina capas hasta dejar lo esencial, organiza la navegacion
+por contexto y ejecuta contenido propio en un espacio cerrado y verificable.
+
+Principios:
+- Cascara: la interfaz se retira al enfocar la pagina.
+- Capas: tres niveles de lectura (descartar, estructurar, esencia).
+- Pungencia: dominio real, motivo de clasificacion, recursos bloqueados,
+  permisos visibles.
+- Diente: contexto de uso con almacenamiento, reglas y extensiones propias.
+- Bulbo: la ventana que contiene los dientes.
+- Tierra: local, auditable, firmado, sin telemetria.
+
+Dientes iniciales:
+- Social: bloqueo estricto, notificaciones desactivadas.
+- Lectura: pelado automatico nivel 3, bloqueo moderado.
+- Trabajo: sesion persistente, permisos solo en dominios listados.
+- Sin clasificar: sin politica especial.
+
+Decisiones cerradas con el usuario:
+- Nombre: Garlic.
+- Tono: minimalista serio (sin chistes ni vampiros).
+- Base tecnica: Electron / Chromium.
+- .clove = formato de paquete firmado que sirve como extension y como pagina
+  clove:// segun el manifiesto.
+- Confianza: firma Ed25519 + revision de permisos.
+- clove:// resuelve paquetes locales firmados, sin DNS ni red de pares.
+- NO se usa SQLite: el navegador no tiene logins ni cuentas. Persistencia JSON.
+
+Fuera de alcance acordado:
+Trenza/sincronizacion en nube, tienda de paquetes, actualizaciones automaticas,
+anonimato de red, red de pares, perfiles de identidad, temas, aprendizaje
+automatico de habitos.
+
+--------------------------------------------------------------------------------
+2. ENTORNO INSTALADO
+--------------------------------------------------------------------------------
+- Windows, PowerShell.
+- Node.js v26.13.1 instalado con winget, ambito equipo.
+  Ruta: C:\Program Files\nodejs\node.exe
+- npm 11.20.0.
+- Electron 45.5.0 instalado en node_modules (0 vulnerabilidades en npm audit).
+- winget v1.29.380 disponible.
+
+IMPORTANTE: en las shell de esta sesion el PATH no se refrescaba. Si 'node' o
+'npm' no se reconocen, anteponer en PowerShell:
+
+  $env:Path = 'C:\Program Files\nodejs;' + $env:Path
+
+En una terminal nueva del usuario Node ya deberia estar en el PATH.
+
+--------------------------------------------------------------------------------
+3. COMANDOS PRINCIPALES
+--------------------------------------------------------------------------------
+Desde C:\Users\PC-2\3D Objects\Garlic browser:
+
+  npm install                 instalar dependencias (ya hecho)
+  npm start                   arrancar Garlic
+  npm test                    smoke + paquetes firmados
+  npm run keygen              generar keys/dev-private.pem y dev-public.pem
+  npm run pack -- <dir> <salida.clove> <clave-privada.pem>
+
+Prueba manual de navegacion y busqueda (abre Electron oculto):
+
+  node node_modules\electron\cli.js test\nav-check.js
+
+Si queda una instancia abierta y se quiere reiniciar:
+
+  Get-Process electron | Where-Object { $_.Path -like '*Garlic browser*' } |
+    Stop-Process -Force
+
+--------------------------------------------------------------------------------
+4. ARBOL DE ARCHIVOS
+--------------------------------------------------------------------------------
+package.json            dependencias, scripts start/dev/test/keygen/pack
+README.md               documentacion de uso
+.gitignore              ignora node_modules, dist, keys/, *.pem, *.clove, logs
+
+src/main/
+  index.js              proceso principal: window, IPC, protocolo, revision
+  config.js             dientes, reglas, listas de bloqueo, CSS de pelado,
+                        normalizacion de URL y busqueda DuckDuckGo
+  state.js              persistencia JSON en userData/state.json
+  classification.js     hostOf, ruleMatches, classify (dominio -> diente)
+  blocking.js           webRequest.onBeforeRequest con listas locales
+  browser.js            WebContentsView por pestaña, sesiones por diente,
+                        sessiones aisladas para capsulas, pelado con insertCSS
+  packages.js           gestor de .clove: firma, hashes, instalacion, claves
+
+src/shared/
+  zip.js                lector/escritor ZIP propio, CRC32, store y deflate
+
+src/preload/
+  ui.js                 contextBridge: API 'garlic' para la interfaz
+
+src/ui/
+  index.html / styles.css / app.js    chrome minimo, rail de dientes, modal
+  newtab.html / newtab.css            pagina de inicio con busqueda DDG
+
+scripts/
+  keygen.js             genera par Ed25519 de desarrollo
+  pack.js               empaqueta y firma un .clove
+
+examples/
+  lectura-limpia/       extension de ejemplo (hooks.peelCss)
+  manifiesto/           capsula de ejemplo (clove://manifiesto/)
+
+test/
+  smoke.js              clasificacion, overrides, normalizacion y busqueda
+  package-smoke.js      firma, hashes, instalacion y borrado en temporal
+  artifacts.js          verifica los .clove reales generados
+  nav-check.js          navegacion real y busqueda en DuckDuckGo
+
+Raiz del proyecto (generados):
+  manifiesto.clove
+  lectura-limpia.clove
+  keys/dev-private.pem
+  keys/dev-public.pem
+  Huella publica: 438e59c9b1d57fe8a5db1597c07eef944602a7a9cdff580c57bece722af249ed
+
+--------------------------------------------------------------------------------
+5. DATOS EN DISCO
+--------------------------------------------------------------------------------
+%APPDATA%\garlic-browser\
+  state.json            estado de dientes, pestañas, overrides, bloqueos
+  packages.json         paquetes instalados
+  signing-keys.json     claves publicas de confianza
+  packages\<id>\        archivos de cada paquete instalado
+  GPUPersistentCache\   caché de Chromium (aviso inofensivo al arrancar)
+
+--------------------------------------------------------------------------------
+6. LO QUE YA FUNCIONA
+--------------------------------------------------------------------------------
+Fase 0 - Contrato: README con tesis, limites y exclusiones.
+Fase 1 - Esqueleto: ventana sin marco, barra, rail de dientes, pestañas con
+         WebContentsView, sesiones aisladas persist:clove-<id>, controles.
+Fase 2 - Pelado: tres capas reversibles con insertCSS/removeInsertedCSS,
+         atajo Ctrl+Shift+P, CSS adicional de extensiones.
+Fase 3 - Señal: clasificacion por dominio con motivo visible, overrides,
+         bloqueo local por diente, contador de recursos bloqueados.
+Fase 4 - clove://: protocolo registrado que sirve paquetes instalados.
+Fase 5 - .clove: ZIP firmado, verifica Ed25519 + SHA-256 de archivos, modal de
+         revision de permisos, botones Clave/Instalar, lista de paquetes con
+         boton de eliminar.
+
+Extras:
+- Nueva pestaña con pagina de inicio y busqueda DuckDuckGo.
+- La barra de direccion busca en DDG cuando el texto no parece una URL.
+- Atajos: Ctrl+1..4 cambia de diente, Ctrl+Shift+1..4 mueve pestaña,
+  Ctrl+Shift+P pela, Ctrl+T nueva pestaña, Ctrl+L enfoca direccion.
+
+--------------------------------------------------------------------------------
+7. BUGS YA CORREGIDOS (no repetir)
+--------------------------------------------------------------------------------
+- classification.js tenia `rule.startsWith '*.'` (sin parentesis). Corregido.
+- Al arrancar no se creaba ninguna pestaña y nav:to retornaba sin hacer nada;
+  por eso no abria google.com. Corregido: pestaña inicial automatica y nav:to
+  crea una pestaña si no hay vista activa.
+- about:blank generaba aviso de CSP. Sustituido por newtab.html con CSP propio.
+- Electron 33 tenia vulnerabilidades. Se fijo Electron 45.5.0.
+- npm 11 bloqueo el postinstall de Electron. Se aprobo con
+  `npm install-scripts approve electron` y se fijo la version correcta.
+- fingerprint() calls createPublicKey sobre un KeyObject publico fallaba en
+  Node 26. Corregido: detectar KeyObject y usar .export directamente.
+
+--------------------------------------------------------------------------------
+8. VERIFICACIONES REALIZADAS
+--------------------------------------------------------------------------------
+  npm test  ->  smoke OK / package smoke OK
+  test/artifacts.js -> instalados manifiesto (capsule) y lectura-limpia (extension)
+  test/nav-check.js ->
+      NAV OK https://example.com/ :: Example Domain
+      SEARCH OK https://duckduckgo.com/?q=ajo&ia=web :: ajo at DuckDuckGo
+  npm audit -> 0 vulnerabilidades
+  Arranque sin errores JS ni avisos de CSP propios.
+
+Avisos que aparecen y son inofensivos:
+- GPUPersistentCache / DawnGraphiteCache: bloqueo temporal de archivo de Chromium.
+- StackChildLayerRelativeTo: aviso interno de Aura.
+- "Electron Security Warning (Insecure Content-Security-Policy)" al visitar
+  google.com o wikipedia.org: viene de la CSP de esos sitios, no de Garlic.
+
+--------------------------------------------------------------------------------
+9. COMO PROBAR LOS PAQUETES EN LA UI
+--------------------------------------------------------------------------------
+1. Arrancar con npm start.
+2. Pulsar "Clave" y seleccionar keys\dev-public.pem.
+3. Pulsar "Instalar" y seleccionar manifiesto.clove o lectura-limpia.clove.
+4. Revisar permisos en el modal y confirmar.
+5. Escribir clove://manifiesto/ en la barra de direccion.
+
+--------------------------------------------------------------------------------
+10. PENDIENTE (RESUELTO EL 2026-11-26, VER SECCION 11)
+--------------------------------------------------------------------------------
+Opcion A - Trenza: exportacion/importacion cifrada de un diente (paquete
+  portable cifrado con passphrase, sin nube). Estaba en el plan original como
+  fase posterior y sigue fuera del MVP actual.
+
+Opcion B - Endurecer permisos: 'read:dom' hoy es solo informativo. Hace falta
+  un bridge de preload por paquete para limitar que scripts puedan leer el DOM
+  solo en los dientes declarados.
+
+Opcion C - Restauracion de pestañas: state.json guarda pestañas pero al iniciar
+  solo se crea una pestaña nueva; no se recrean las views guardadas.
+
+Opcion D - UI para reglas de clasificacion: hoy las reglas se pueden poner en
+  config.js, mediante overrides por dominio (IPC) o desde hooks.rules de un
+  paquete con permiso 'classify'. No hay interfaz directa para editarlas.
+
+Recomendacion: empezar por la Opcion B si se quiere seguridad, o por la A si
+se quiere completar el plan original.
+
+Estado: las cuatro opciones (A, B, C y D) se implementaron el 2026-11-26.
+Antes de seguir: leer este archivo, ejecutar npm test y confirmar que la app
+arranca. El proyecto NO es un repositorio git.
+
+--------------------------------------------------------------------------------
+11. TRABAJO DE LA SESION 2026-11-26 (A, B, C Y D COMPLETADAS)
+--------------------------------------------------------------------------------
+Opcion A - Trenza:
+- src/main/trenza.js exporta un diente (pestañas, politica, reglas y overrides)
+  a un archivo .trenza cifrado con scrypt (N=16384) + AES-256-GCM.
+- Contraseña minima de 8 caracteres; nunca se persiste.
+- La importacion fusiona sin duplicar pestañas por URL ni reglas por dominio;
+  un archivo modificado o una contraseña incorrecta se rechazan por GCM.
+- UI: botones "Exportar" e "Importar" en la barra superior. El modal de
+  revision acepta ahora un campo de contraseña.
+- .gitignore ignora *.trenza.
+- Abrir Garlic.bat: arranca la app con doble clic y añade C:\Program Files\nodejs
+  al PATH si la sesión no lo tiene. Muestra errores y deja la ventana abierta.
+
+Opcion B - Permisos read:dom:
+- src/main/permissions.js define los permisos conocidos (network,
+  peel:structure, read:dom, classify) y allows(pkg, permiso, diente).
+- packages.js rechaza permisos desconocidos y exige cloves declarados si se
+  pide read:dom.
+- Una capsula sin read:dom en el diente actual se abre con javascript=false.
+- Una capsula autorizada recibe src/preload/capsule.js (garlicCapsule.context y
+  garlicCapsule.readDom). El proceso principal revalida el permiso en cada
+  llamada a capsule:readDom.
+- BUG CORREGIDO: el protocolo clove:// solo estaba registrado en defaultSession;
+  BrowserManager.ensureCapsuleSession lo registra ahora tambien en cada
+  sesion persist:capsule-<id>. Sin esto las capsulas no cargaban.
+- BUG CORREGIDO: capsuleId estaba declarado dentro de un if y no estaba en
+  alcance al calcular el permiso; se declaró const fuera del bloque.
+
+Opcion C - Restauracion de pestañas:
+- createWindow() recrea las views guardadas antes de abrir la inicial, vuelve
+  a asignar los ids y restaura la pestaña activa de cada diente.
+- BrowserManager.createTab acepta activate:false y title para restaurar sin
+  duplicar ni activar cada pestaña.
+
+Opcion D - Editor de reglas:
+- Boton "Reglas": lista reglas vigentes con origen, permite anadir/editar/
+  borrar reglas de usuario y borrar overrides. Restablecer limpia ambas.
+- state.js persiste userRules; syncPackageRules pone las reglas de usuario
+  primero para que ganen sobre las predeterminadas.
+- Validacion centralizada en src/main/validation.js.
+
+Verificaciones de esta sesion:
+- npm test -> smoke / package smoke / rules / permissions / trenza OK.
+- node --check en todos los .js -> SYNTAX OK.
+- node node_modules\electron\cli.js test\nav-check.js -> NAV y SEARCH OK.
+- node node_modules\electron\cli.js test\startup-check.js -> STARTUP + RESTORE OK.
+- node node_modules\electron\cli.js test\capsule-check.js -> CAPSULE PERMISSIONS OK.
+- Archivos nuevos: src/main/trenza.js, permissions.js, validation.js,
+  src/preload/capsule.js, test/trenza.js, test/permissions.js, test/rules.js,
+  test/startup-check.js, test/capsule-check.js.
+
+Posibles siguientes pasos (no hechos): permitir editar reglas predeterminadas
+sin borrarlas, cifrar tambien la politica por separado en Trenza, o anadir una
+prueba Electron que verifique read:dom dentro de una capsula real.
+
+--------------------------------------------------------------------------------
+12. CREADOR DE PAGINAS .CLOVE (2026-11-26)
+--------------------------------------------------------------------------------
+Herramienta standalone en tools/creador/, sin dependencias. Decisiones del
+usuario: vive en el repo (no dentro de la UI de Garlic), el .clove se firma con
+un script Node que reutiliza claves dev, incluye texto/titulos, botones/enlaces,
+imagenes/videos, formularios y secciones/columnas, y trae un unico CSS base
+neutro mas edicion libre de CSS (no varias plantillas).
+
+Archivos nuevos:
+  tools/creador/index.html    interfaz con paleta, lienzo e inspector
+  tools/creador/styles.css    estilos del editor
+  tools/creador/app.js        modelo de piezas, drag&drop, propiedades, CSS/JS,
+                              ajustes del paquete, vista previa, guardar/abrir
+  tools/creador/build-clove.js empaquetador: valida config, hashes SHA-256,
+                              firma Ed25519 y escribe ZIP con src/shared/zip.js
+  tools/creador/README.md     guia de uso
+  test/creator.js             prueba de extremo a extremo del empaquetador
+
+Notas de diseno:
+- npm run creador -- "<proyecto.json>" genera <id>.clove con keys/dev-private.pem
+  por defecto. Tambien acepta salida y clave privada como argumentos 2 y 3.
+- El proyecto exportado guarda el modelo editable (elements, css, js, peelCss)
+  y el index.html generado; build-clove.js solo lee config y files.
+- Una capsula con JS necesita permiso read:dom en el diente declarado; el
+  creador tiene un interruptor que lo anade. Imagenes/videos subidos se
+  incrustan como data: para no exigir permiso network.
+- package.json: nuevo script "creador" y test/creator.js anadido a npm test.
+
+Verificaciones: npm test -> smoke / package smoke / rules / permissions /
+trenza / creator OK. Comprobado en navegador: sin errores de consola, drag&drop
+de piezas, anidado dentro de secciones y vista previa funcionando.
+
+--------------------------------------------------------------------------------
+13. COMPILACION WINDOWS/LINUX Y OPEN SOURCE (2026-11-26)
+--------------------------------------------------------------------------------
+Decisiones del usuario: solo Windows y Linux, ejecutables sueltos (sin
+instalador), licencia MIT a nombre de "Garlic contributors" y repositorio
+preparado para GitHub sin subir nada.
+
+- Se descarto electron-packager (deprecado, 2 vulnerabilidades altas) por
+  @electron/packager@20.3.0 (0 vulnerabilidades en npm audit).
+- scripts/package.js empaqueta con packager(): win32 x64 y linux x64; admite
+  arg de plataforma y arquitectura. Salida en dist/Garlic-<plataforma>-<arch>/.
+- BUG CORREGIDO: el ignore function de @electron/packager recibe rutas relativas
+  normalizadas con '/' (no absolutas). Al usar path.relative sobre esa ruta no
+  se excluia nada; se normaliza directamente. Tambien se ignora node_modules
+  (no hay dependencias en tiempo de ejecucion), .git y node_modules/.bin porque
+  con IgnoreFunction no se aplican los ignores por defecto.
+- app.asar final: solo LICENSE, package.json, scripts/ y src/ (29 entradas);
+  sin keys, tests, tools, examples ni claves pem.
+- package.json: scripts package, package:win, package:linux y devDependency
+  @electron/packager.
+- LICENSE nuevo (MIT, Garlic contributors). README: secciones de compilacion
+  y de licencia/repositorio.
+- Repositorio Git inicializado con un commit inicial; remoto NO configurado.
+  El usuario debe anadirlo con: git remote add origin https://github.com/<usuario>/garlic-browser.git
+
+Verificaciones: npm run package -> Garlic.exe (250 MB) y binario Linux (234 MB)
+generados; contenido del asar inspeccionado con @electron/asar; npm test OK.
+================================================================================

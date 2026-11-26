@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>Garlic</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand">Garlic</div>
+    <div class="nav">
+      <button id="back" title="Atrás">←</button>
+      <button id="forward" title="Adelante">→</button>
+      <button id="reload" title="Recargar">⟳</button>
+      <button id="newtab" title="Nueva pestaña">+</button>
+      <button id="install" title="Instalar paquete .clove">Instalar</button>
+      <button id="addkey" title="Añadir clave de firma">Clave</button>
+      <button id="rules" title="Editar reglas de clasificación">Reglas</button>
+      <button id="export" title="Exportar el diente activo como Trenza cifrada">Exportar</button>
+      <button id="import" title="Importar una Trenza cifrada">Importar</button>
+    </div>
+    <input id="address" type="text" spellcheck="false" placeholder="Dirección">
+    <div class="peel" title="Capas de pelado">
+      <button data-peel="0" class="active">0</button>
+      <button data-peel="1">1</button>
+      <button data-peel="2">2</button>
+      <button data-peel="3">3</button>
+    </div>
+    <div class="window-controls">
+      <button id="min" title="Minimizar">—</button>
+      <button id="max" title="Maximizar">□</button>
+      <button id="close" title="Cerrar">×</button>
+    </div>
+  </header>
+
+  <div id="body">
+    <aside id="rail"></aside>
+    <main id="stage"></main>
+  </div>
+
+  <footer id="statusbar">
+    <span id="reason"></span>
+    <span id="blocked"></span>
+  </footer>
+
+  <div id="modal" class="hidden">
+    <div class="dialog">
+      <h2 id="modal-title"></h2>
+      <pre id="modal-body"></pre>
+      <label id="modal-input-label" class="hidden" for="modal-input"></label>
+      <input id="modal-input" class="hidden" type="password" autocomplete="off" spellcheck="false">
+      <div class="actions">
+        <button id="modal-cancel">Cancelar</button>
+        <button id="modal-confirm">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel" class="hidden">
+    <div class="dialog wide">
+      <h2>Reglas de clasificación</h2>
+      <div class="panel-columns">
+        <section>
+          <h3>Reglas vigentes</h3>
+          <div id="rules-list" class="list"></div>
+          <form id="rule-form" class="rule-form">
+            <input id="rule-domain" type="text" placeholder="ejemplo.org o *.interno.test" spellcheck="false">
+            <select id="rule-clove"></select>
+            <button type="submit">Añadir</button>
+          </form>
+        </section>
+        <section>
+          <h3>Overrides de dominio</h3>
+          <div id="overrides-list" class="list"></div>
+        </section>
+      </div>
+      <div class="actions">
+        <button id="rules-reset" title="Borra reglas de usuario y overrides">Restablecer</button>
+        <button id="panel-close">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "id": "manifiesto",
+  "type": "capsule",
+  "version": "1.0.0",
+  "name": "Manifiesto Garlic",
+  "cloves": ["lectura", "sin-clasificar"],
+  "permissions": [],
+  "entry": "index.html"
+}

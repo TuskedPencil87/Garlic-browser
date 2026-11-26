@@ -1,0 +1,29 @@
+{
+  "name": "garlic-browser",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Garlic — navegador por capas y contextos",
+  "main": "src/main/index.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --enable-logging",
+    "test": "node test/smoke.js && node test/package-smoke.js && node test/rules.js && node test/permissions.js && node test/trenza.js && node test/creator.js",
+    "keygen": "node scripts/keygen.js",
+    "pack": "node scripts/pack.js",
+    "creador": "node tools/creador/build-clove.js",
+    "package": "node scripts/package.js",
+    "package:win": "node scripts/package.js win",
+    "package:linux": "node scripts/package.js linux"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "electron": "45.5.0"
+  },
+  "license": "MIT",
+  "allowScripts": {
+    "electron@45.5.0": true
+  }
+}

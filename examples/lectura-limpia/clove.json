@@ -1,0 +1,12 @@
+{
+  "id": "lectura-limpia",
+  "type": "extension",
+  "version": "1.0.0",
+  "name": "Lectura limpia",
+  "cloves": ["lectura"],
+  "permissions": ["peel:structure", "read:dom"],
+  "entry": "index.html",
+  "hooks": {
+    "peelCss": "[class*=\"newsletter\"], [class*=\"subscribe\"] { display: none !important; }"
+  }
+}
