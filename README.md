@@ -131,18 +131,6 @@ test/          comprobaciones automáticas y comprobación de arranque
 
 ## Fuera de alcance
 
-Sincronización en nube, tienda de paquetes, actualizaciones automáticas, anonimato de red, red de pares, perfiles de identidad, temas y aprendizaje automático. Trenza sustituye la sincronización por un archivo cifrado que el usuario transporta manualmente.
+Sincronización en la nube, tienda de paquetes, actualizaciones automáticas, anonimato de red, red de pares, perfiles de identidad, temas y aprendizaje automático. Trenza sustituye la sincronización por un archivo cifrado que el usuario transporta manualmente.
 
-## Licencia y repositorio
-
-MIT — Copyright (c) 2026 Garlic contributors. Ver `LICENSE`.
-
-El proyecto está preparado como repositorio Git local. Para publicarlo en GitHub:
-
-```powershell
-git remote add origin https://github.com/<TU_USUARIO>/garlic-browser.git
-git branch -M main
-git push -u origin main
-```
-
-No se ha subido nada. Antes de publicar, `.gitignore` ya excluye `node_modules/`, `dist/`, `keys/`, `*.pem`, `*.clove`, `*.trenza` y `*.log`.
+MIT — Copyright (c) 2026 Garlic contributors.
