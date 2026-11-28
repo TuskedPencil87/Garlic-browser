@@ -11,26 +11,32 @@ function statePath() {
   return path.join(app.getPath('userData'), 'state.json');
 }
 
+function baseCloves() {
+  return CLOVES.map((clove) => ({
+    id: clove.id,
+    name: clove.name,
+    order: clove.order,
+    builtIn: true,
+    policy: { ...clove.policy }
+  }));
+}
+
 function defaults() {
+  const cloves = baseCloves();
   const tabs = {};
   const activeTab = {};
   const blocked = {};
 
-  for (const clove of CLOVES) {
+  for (const clove of cloves) {
     tabs[clove.id] = [];
     activeTab[clove.id] = null;
     blocked[clove.id] = 0;
   }
 
   return {
-    version: 1,
+    version: 2,
     activeClove: 'lectura',
-    cloves: CLOVES.map((clove) => ({
-      id: clove.id,
-      name: clove.name,
-      order: clove.order,
-      policy: { ...clove.policy }
-    })),
+    cloves,
     rules: DEFAULT_RULES.map((rule) => ({ ...rule })),
     userRules: [],
     overrides: {},
@@ -43,15 +49,37 @@ function defaults() {
 
 function mergeDefaults(base, raw) {
   const merged = { ...base, ...raw };
-  merged.cloves = base.cloves.map((clove) => {
-    const saved = (raw.cloves || []).find((item) => item && item.id === clove.id);
-    return saved ? { ...clove, ...saved, policy: { ...clove.policy, ...(saved.policy || {}) } } : clove;
-  });
+  const savedCloves = Array.isArray(raw.cloves) ? raw.cloves : [];
+  const byId = new Map();
+
+  for (const clove of base.cloves) {
+    const saved = savedCloves.find((item) => item && item.id === clove.id);
+    byId.set(clove.id, saved
+      ? { ...clove, ...saved, id: clove.id, builtIn: true, policy: { ...clove.policy, ...(saved.policy || {}) } }
+      : { ...clove });
+  }
+
+  for (const saved of savedCloves) {
+    if (!saved || typeof saved.id !== 'string') continue;
+    const id = saved.id.trim().toLowerCase();
+    if (!id || byId.has(id)) continue;
+    const name = typeof saved.name === 'string' && saved.name.trim() ? saved.name.trim().slice(0, 40) : id;
+    const order = Number.isInteger(saved.order) ? saved.order : byId.size + 1;
+    byId.set(id, {
+      id,
+      name,
+      order,
+      builtIn: false,
+      policy: { blockLevel: 'moderate', peelOnLoad: 0, notifications: false, ...(saved.policy || {}) }
+    });
+  }
+
+  merged.cloves = [...byId.values()].sort((a, b) => (a.order - b.order) || a.name.localeCompare(b.name));
 
   merged.tabs = {};
   merged.activeTab = {};
   merged.blocked = {};
-  for (const clove of base.cloves) {
+  for (const clove of merged.cloves) {
     const savedTabs = (raw.tabs && raw.tabs[clove.id]) || [];
     merged.tabs[clove.id] = Array.isArray(savedTabs)
       ? savedTabs.filter((tab) => tab && typeof tab.id === 'string').map((tab) => ({
@@ -67,10 +95,20 @@ function mergeDefaults(base, raw) {
     merged.blocked[clove.id] = Number.isInteger(raw.blocked && raw.blocked[clove.id]) ? raw.blocked[clove.id] : 0;
   }
 
-  merged.rules = Array.isArray(raw.rules) ? raw.rules : base.rules;
-  merged.userRules = Array.isArray(raw.userRules) ? raw.userRules.filter((rule) => rule && typeof rule.domain === 'string') : [];
-  merged.overrides = raw.overrides && typeof raw.overrides === 'object' ? raw.overrides : {};
+  const cloveIds = new Set(merged.cloves.map((clove) => clove.id));
+  merged.activeClove = cloveIds.has(raw.activeClove) ? raw.activeClove : merged.cloves[0].id;
+  merged.rules = Array.isArray(raw.rules) ? raw.rules.filter((rule) => rule && cloveIds.has(rule.clove)) : base.rules;
+  merged.userRules = Array.isArray(raw.userRules)
+    ? raw.userRules.filter((rule) => rule && typeof rule.domain === 'string' && cloveIds.has(rule.clove))
+    : [];
+  merged.overrides = {};
+  if (raw.overrides && typeof raw.overrides === 'object') {
+    for (const [domain, cloveId] of Object.entries(raw.overrides)) {
+      if (cloveIds.has(cloveId)) merged.overrides[domain] = cloveId;
+    }
+  }
   merged.status = typeof raw.status === 'string' ? raw.status : '';
+  merged.version = 2;
   return merged;
 }
 

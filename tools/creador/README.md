@@ -29,7 +29,9 @@ se puede recordar para la próxima sesión.
 4. También puedes soltar imágenes o vídeos del sistema: se incrustan como datos.
 5. **CSS** y **JS** se escriben en sus pestañas; se añaden al documento final.
 6. **Ajustes .clove**: id, nombre, versión, tipo, dientes, permisos y CSS del
-   hook `peel:structure`.
+   hook `peel:structure`. Puedes declarar los dientes integrados o añadir IDs
+   personalizados (minúsculas, números y guiones), compatibles con los dientes
+   personalizados de Garlic.
 7. **Vista previa** muestra el resultado; puedes alternar ancho móvil y abrirlo
    en otra pestaña.
 
@@ -76,6 +78,14 @@ Garlic** en los ajustes para añadir ese permiso (y declara al menos un diente).
 
 Las imágenes y vídeos subidos se incrustan como datos, así que no necesitan
 `network`. Si usas URLs externas, añade el permiso `network` (el editor avisa).
+
+### Dientes personalizados
+
+Garlic permite crear dientes personalizados desde Reglas. El creador acepta
+esos mismos IDs en **Ajustes .clove**: marca los integrados o escribe un ID
+personalizado y pulsa **Añadir diente**. El paquete puede declarar dientes que
+aún no existan en el navegador; el usuario puede crearlos en Garlic antes o
+después de instalarlo.
 
 ## Generar el `.clove`
 

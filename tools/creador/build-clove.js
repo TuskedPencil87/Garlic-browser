@@ -14,7 +14,6 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { writeZip } = require('../../src/shared/zip');
 const { KNOWN_PERMISSIONS } = require('../../src/main/permissions');
-const { CLOVES } = require('../../src/main/config');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
@@ -51,9 +50,10 @@ function validate(project) {
   }
   if (!Array.isArray(config.cloves) || !config.cloves.length) throw new Error('hay que declarar al menos un diente');
 
-  const knownCloves = new Set(CLOVES.map((clove) => clove.id));
   for (const clove of config.cloves) {
-    if (!knownCloves.has(clove)) throw new Error(`diente desconocido: ${clove}`);
+    if (typeof clove !== 'string' || !ID_PATTERN.test(clove)) {
+      throw new Error(`diente inválido: ${clove} (usa minúsculas, números y guiones)`);
+    }
   }
 
   const permissions = Array.isArray(config.permissions) ? config.permissions : [];

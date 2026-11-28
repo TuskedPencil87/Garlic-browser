@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <clipPath id="bulbClip">
+      <path d="M 256 88 C 278 88, 304 112, 314 138 C 368 150, 406 210, 398 275 C 390 345, 344 395, 256 418 C 168 395, 122 345, 114 275 C 106 210, 144 150, 198 138 C 208 112, 234 88, 256 88 Z"/>
+    </clipPath>
+  </defs>
+  <circle cx="256" cy="256" r="232" fill="#FFFFFF" stroke="#D7BDE2" stroke-width="8"/>
+  <path d="M 256 92 C 246 70, 250 48, 258 38 C 272 52, 270 72, 262 90" fill="none" stroke="#59316B" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 256 88 C 278 88, 304 112, 314 138 C 368 150, 406 210, 398 275 C 390 345, 344 395, 256 418 C 168 395, 122 345, 114 275 C 106 210, 144 150, 198 138 C 208 112, 234 88, 256 88 Z" fill="#7D4698"/>
+  <g clip-path="url(#bulbClip)">
+    <path d="M 238 110 C 184 130, 124 190, 128 272 C 132 342, 184 392, 246 414 C 218 360, 204 300, 212 245 C 218 196, 226 150, 238 110 Z" fill="#A569BD" opacity="0.95"/>
+    <path d="M 274 110 C 328 130, 388 190, 384 272 C 380 342, 328 392, 266 414 C 294 360, 308 300, 300 245 C 294 196, 286 150, 274 110 Z" fill="#59316B" opacity="0.22"/>
+    <path d="M 256 102 C 286 128, 302 170, 300 225 C 298 292, 284 352, 256 408 C 228 352, 214 292, 212 225 C 210 170, 226 128, 256 102 Z" fill="#D7BDE2" opacity="0.55"/>
+    <path d="M 236 118 C 222 170, 208 235, 222 300 C 232 348, 242 382, 252 412" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" opacity="0.9"/>
+    <path d="M 276 118 C 290 170, 304 235, 290 300 C 280 348, 270 382, 260 412" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" opacity="0.9"/>
+  </g>
+  <path d="M 256 88 C 278 88, 304 112, 314 138 C 368 150, 406 210, 398 275 C 390 345, 344 395, 256 418 C 168 395, 122 345, 114 275 C 106 210, 144 150, 198 138 C 208 112, 234 88, 256 88 Z" fill="none" stroke="#59316B" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M 238 412 C 246 430, 252 438, 256 442 C 260 438, 266 430, 274 412" fill="none" stroke="#59316B" stroke-width="10" stroke-linecap="round"/>
+</svg>

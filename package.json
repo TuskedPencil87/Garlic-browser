@@ -15,6 +15,11 @@
     "package:win": "node scripts/package.js win",
     "package:linux": "node scripts/package.js linux"
   },
+  "build": {
+    "appId": "com.garlic.browser",
+    "productName": "Garlic",
+    "icon": "assets/garlic.png"
+  },
   "engines": {
     "node": ">=18"
   },

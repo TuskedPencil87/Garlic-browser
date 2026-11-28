@@ -36,9 +36,17 @@ html, body {
 #topbar button, #topbar input { -webkit-app-region: no-drag; }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 600;
   letter-spacing: 0.04em;
   padding: 0 8px;
+}
+
+.brand-icon {
+  display: block;
+  flex: none;
 }
 
 .nav, .peel, .window-controls {
@@ -292,6 +300,8 @@ button.active { background: var(--accent); color: #fff; }
 
 .rule-form input { flex: 1; }
 .rule-form button { flex: none; border-color: var(--line); background: var(--panel); }
+.clove-form { margin-top: 10px; }
+.clove-form input { flex: 1; }
 
 /* ---------- explorador de archivos ---------- */
 #files-panel {

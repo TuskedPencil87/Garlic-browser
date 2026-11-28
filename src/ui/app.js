@@ -460,6 +460,17 @@ function bind() {
     $('rule-form').querySelector('button[type="submit"]').textContent = 'Añadir';
   });
 
+  $('clove-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const name = $('clove-name').value.trim();
+    if (!name) return;
+    const result = await garlic.createClove(name);
+    if (result && result.ok) {
+      $('clove-name').value = '';
+      $('rule-clove').value = result.id;
+    }
+  });
+
   $('modal-cancel').addEventListener('click', () => closeReview(false));
   $('modal-confirm').addEventListener('click', () => closeReview(true));
 

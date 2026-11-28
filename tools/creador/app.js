@@ -163,6 +163,7 @@ const KNOWN_CLOVES = [
   ['social', 'Social'], ['lectura', 'Lectura'],
   ['trabajo', 'Trabajo'], ['sin-clasificar', 'Sin clasificar']
 ];
+const CLOVE_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
 const KNOWN_PERMISSIONS = ['network', 'peel:structure', 'read:dom', 'classify'];
 const STORAGE_KEY = 'garlic.creador.autosave.v1';
 const MODE_KEY = 'garlic.creador.mode.v1';
@@ -1297,10 +1298,27 @@ function renderProps() {
 // Configuración del paquete
 // ---------------------------------------------------------------------------
 
+function slugCloveId(input) {
+  return String(input || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
+
 function renderConfigChecks() {
   const cloves = $('cfg-cloves');
   cloves.replaceChildren();
-  for (const [id, name] of KNOWN_CLOVES) {
+
+  const knownIds = KNOWN_CLOVES.map(([id]) => id);
+  const customIds = (state.config.cloves || []).filter((id) => !knownIds.includes(id));
+  const allIds = [...knownIds, ...customIds];
+
+  for (const id of allIds) {
+    const known = KNOWN_CLOVES.find(([kid]) => kid === id);
+    const name = known ? known[1] : id;
     const label = document.createElement('label');
     const input = document.createElement('input');
     input.type = 'checkbox';
@@ -1313,6 +1331,12 @@ function renderConfigChecks() {
       scheduleSave();
     });
     label.append(input, document.createTextNode(name));
+    if (!known) {
+      const tag = document.createElement('small');
+      tag.textContent = ' (personalizado)';
+      tag.style.color = 'var(--muted)';
+      label.appendChild(tag);
+    }
     cloves.appendChild(label);
   }
 
@@ -1356,6 +1380,26 @@ function updateJsPermission() {
   setStatus(enabled ? 'JavaScript habilitado en Garlic (read:dom).' : 'JavaScript desactivado dentro de Garlic.');
 }
 
+function addCustomClove() {
+  const raw = $('cfg-custom-clove').value.trim();
+  const id = slugCloveId(raw);
+  if (!id || !CLOVE_ID_PATTERN.test(id)) {
+    setStatus('Id de diente inválido (usa minúsculas, números y guiones).', true);
+    return;
+  }
+  if (!state.config.cloves.includes(id)) {
+    pushHistory();
+    state.config.cloves.push(id);
+    $('cfg-custom-clove').value = '';
+    renderConfigChecks();
+    updateConfigWarning();
+    scheduleSave();
+    setStatus(`Diente personalizado añadido: ${id}`);
+  } else {
+    setStatus(`El diente ${id} ya está declarado.`);
+  }
+}
+
 function syncConfig() {
   $('project-name').value = state.config.name;
   $('cfg-id').value = state.config.id;
@@ -1372,8 +1416,9 @@ function updateConfigWarning() {
   if (state.js.trim() && !state.config.permissions.includes('read:dom')) {
     warnings.push('Hay código JS, pero Garlic no lo ejecutará sin el permiso read:dom.');
   }
-  if (state.config.cloves.some((c) => !KNOWN_CLOVES.some(([id]) => id === c))) {
-    warnings.push('Algún diente declarado no es conocido por esta versión de Garlic.');
+  const custom = state.config.cloves.filter((c) => !KNOWN_CLOVES.some(([id]) => id === c));
+  if (custom.length) {
+    warnings.push(`Dientes personalizados: ${custom.join(', ')}. Garlic los acepta al instalar; si no existen en tu navegador, créalos desde Reglas.`);
   }
   const markup = bodyMarkup();
   if (/<(?:img|video|source)\b[^>]*(?:src)=["']https?:/i.test(markup) && !state.config.permissions.includes('network')) {
@@ -1539,7 +1584,7 @@ function validateProject() {
   if (!/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(String(c.version || ''))) return 'La versión debe parecerse a 1.0.0.';
   if (!Array.isArray(c.cloves) || !c.cloves.length) return 'Declara al menos un diente.';
   for (const clove of c.cloves) {
-    if (!KNOWN_CLOVES.some(([id]) => id === clove)) return `Diente desconocido: ${clove}.`;
+    if (!CLOVE_ID_PATTERN.test(clove)) return `Diente inválido: ${clove} (usa minúsculas, números y guiones, 2–64 chars).`;
   }
   const unknown = (c.permissions || []).filter((p) => !KNOWN_PERMISSIONS.includes(p));
   if (unknown.length) return `Permiso desconocido: ${unknown.join(', ')}.`;
@@ -1604,8 +1649,8 @@ function applyProject(data) {
     type: saved.type || 'capsule',
     version: saved.version || '1.0.0',
     name: saved.name || 'Mi cápsula',
-    cloves: Array.isArray(saved.cloves) ? saved.cloves : [],
-    permissions: Array.isArray(saved.permissions) ? saved.permissions : [],
+    cloves: Array.isArray(saved.cloves) ? saved.cloves.filter((c) => typeof c === 'string' && CLOVE_ID_PATTERN.test(c)) : [],
+    permissions: Array.isArray(saved.permissions) ? saved.permissions.filter((p) => KNOWN_PERMISSIONS.includes(p)) : [],
     entry: 'index.html',
     hooks: saved.hooks || {}
   };
@@ -1960,6 +2005,10 @@ function bindToolbar() {
   $('btn-choose-mode').addEventListener('click', () => {
     $('remember-mode').checked = Boolean(localStorage.getItem(MODE_KEY));
     $('welcome').classList.remove('hidden');
+  });
+  $('btn-add-clove').addEventListener('click', addCustomClove);
+  $('cfg-custom-clove').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); addCustomClove(); }
   });
 
   for (const card of $$('.mode-card')) {

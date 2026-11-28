@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const { app, BrowserWindow, dialog, ipcMain, protocol, session } = require('electron');
 const trenza = require('./trenza');
 const { allows } = require('./permissions');
-const { cleanDomain, cleanClove, validCloveIds } = require('./validation');
+const { cleanDomain, cleanClove, cleanCloveName, createCloveId, validCloveIds } = require('./validation');
 
 const stateStore = require('./state');
 const { classify, hostOf } = require('./classification');
@@ -250,6 +250,7 @@ function handleInput(event, input) {
 }
 
 function createWindow() {
+  const iconPath = path.join(__dirname, '..', '..', 'assets', process.platform === 'win32' ? 'garlic.ico' : 'garlic.png');
   win = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -257,6 +258,7 @@ function createWindow() {
     minHeight: 600,
     frame: false,
     backgroundColor: '#f4f1ea',
+    icon: fs.existsSync(iconPath) ? iconPath : undefined,
     webPreferences: {
       preload: PRELOAD_PATH,
       contextIsolation: true,
@@ -299,6 +301,11 @@ function createWindow() {
       idMap.set(saved.id, tab.id);
     }
     state.activeTab[clove.id] = plan.active && idMap.has(plan.active) ? idMap.get(plan.active) : null;
+  }
+
+  for (const clove of state.cloves) {
+    if (!state.tabs[clove.id].length) manager.createTab(clove.id, null, { activate: false });
+    if (!state.activeTab[clove.id] && state.tabs[clove.id][0]) state.activeTab[clove.id] = state.tabs[clove.id][0].id;
   }
 
   if (!state.cloves.some((clove) => clove.id === state.activeClove)) {
@@ -384,14 +391,25 @@ function registerIpc() {
       pushState();
       return;
     }
+
     if (/^clove:\/\//i.test(url)) {
+      manager.loadURL(active.tab.id, url);
       state.status = `paquete local: ${hostOf(url)}`;
-    } else {
-      const result = classify(url, state);
-      state.status = result.clove === active.tab.cloveId
-        ? result.reason
-        : `${result.reason} · pertenece a ${result.clove}`;
+      stateStore.saveState();
+      pushState();
+      return;
     }
+
+    const result = classify(url, state);
+    if (result.clove !== active.tab.cloveId && state.cloves.some((clove) => clove.id === result.clove)) {
+      manager.moveTabToClove(active.tab.id, result.clove, url);
+      state.status = `${result.reason} · movida a ${result.clove}`;
+      stateStore.saveState();
+      pushState();
+      return;
+    }
+
+    state.status = result.reason;
     manager.loadURL(active.tab.id, url);
     stateStore.saveState();
     pushState();
@@ -472,7 +490,19 @@ function registerIpc() {
         userRules.push({ id: `u${crypto.randomBytes(6).toString('hex')}`, domain: clean, clove });
       }
       syncPackageRules();
-      state.status = `regla guardada: ${clean} → ${clove}`;
+      const active = manager.activeEntry();
+      let moved = false;
+      if (active && active.tab.cloveId !== clove) {
+        const host = hostOf(active.tab.url);
+        const match = host === clean || host.endsWith(`.${clean}`);
+        if (match) {
+          manager.moveTabToClove(active.tab.id, clove, active.tab.url);
+          moved = true;
+        }
+      }
+      state.status = moved
+        ? `regla guardada: ${clean} → ${clove} · pestaña movida`
+        : `regla guardada: ${clean} → ${clove}`;
     } catch (error) {
       state.status = `regla no guardada: ${error.message}`;
     }
@@ -489,7 +519,18 @@ function registerIpc() {
       rule.domain = clean;
       rule.clove = clove;
       syncPackageRules();
-      state.status = `regla actualizada: ${clean} → ${clove}`;
+      const active = manager.activeEntry();
+      let moved = false;
+      if (active && active.tab.cloveId !== clove) {
+        const host = hostOf(active.tab.url);
+        if (host === clean || host.endsWith(`.${clean}`)) {
+          manager.moveTabToClove(active.tab.id, clove, active.tab.url);
+          moved = true;
+        }
+      }
+      state.status = moved
+        ? `regla actualizada: ${clean} → ${clove} · pestaña movida`
+        : `regla actualizada: ${clean} → ${clove}`;
     } catch (error) {
       state.status = `regla no actualizada: ${error.message}`;
     }
@@ -512,6 +553,39 @@ function registerIpc() {
     state.status = 'reglas restablecidas';
     stateStore.saveState();
     pushState();
+  });
+
+  ipcMain.handle('clove:create', (_event, name) => {
+    try {
+      const cleanName = cleanCloveName(name);
+      const id = createCloveId(cleanName, state);
+      const order = state.cloves.reduce((max, clove) => Math.max(max, clove.order || 0), 0) + 1;
+      const clove = {
+        id,
+        name: cleanName,
+        order,
+        builtIn: false,
+        policy: { blockLevel: 'moderate', peelOnLoad: 0, notifications: false }
+      };
+      state.cloves.push(clove);
+      state.tabs[id] = [];
+      state.activeTab[id] = null;
+      state.blocked[id] = 0;
+      const partition = session.fromPartition(`persist:clove-${id}`);
+      setupBlocking(partition, clove.policy.blockLevel, () => {
+        state.blocked[id] += 1;
+      });
+      manager.createTab(id, null, { activate: false });
+      state.status = `diente creado: ${cleanName}`;
+      stateStore.saveState();
+      pushState();
+      return { ok: true, id };
+    } catch (error) {
+      state.status = `no se pudo crear diente: ${error.message}`;
+      stateStore.saveState();
+      pushState();
+      return { ok: false, error: error.message };
+    }
   });
 
   ipcMain.handle('trenza:requestExport', () => {

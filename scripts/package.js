@@ -53,6 +53,7 @@ async function main() {
       name: 'Garlic',
       platform: target.platform,
       arch,
+      icon: path.join(root, 'assets', 'garlic'),
       electronVersion: pkg.devDependencies.electron,
       out: path.join(root, 'dist'),
       overwrite: true,

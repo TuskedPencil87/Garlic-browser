@@ -16,9 +16,17 @@ main {
 }
 
 .brand {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   font-size: 28px;
   font-weight: 600;
   letter-spacing: 0.08em;
+}
+
+.brand-icon {
+  display: block;
 }
 
 .tagline, .hint {

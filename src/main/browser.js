@@ -180,6 +180,31 @@ class BrowserManager {
       this.onChange();
     });
 
+    const maybeMoveForUrl = (event, navigatedUrl) => {
+      if (!/^https?:/i.test(navigatedUrl)) return;
+      const result = classify(navigatedUrl, this.state);
+      if (result.clove !== tab.cloveId && this.state.cloves.some((clove) => clove.id === result.clove)) {
+        event.preventDefault();
+        this.moveTabToClove(id, result.clove, navigatedUrl);
+        this.state.status = `${result.reason} · movida a ${result.clove}`;
+        this.save();
+        this.onChange();
+      }
+    };
+
+    view.webContents.on('will-navigate', maybeMoveForUrl);
+    view.webContents.on('will-redirect', (event, navigatedUrl) => {
+      if (!/^https?:/i.test(navigatedUrl)) return;
+      const result = classify(navigatedUrl, this.state);
+      if (result.clove !== tab.cloveId && this.state.cloves.some((clove) => clove.id === result.clove)) {
+        event.preventDefault();
+        this.moveTabToClove(id, result.clove, navigatedUrl);
+        this.state.status = `${result.reason} · movida a ${result.clove}`;
+        this.save();
+        this.onChange();
+      }
+    });
+
     view.webContents.setWindowOpenHandler(({ url: target }) => {
       const result = classify(target, this.state);
       this.createTab(result.clove, target);
@@ -236,17 +261,18 @@ class BrowserManager {
     this.onChange();
   }
 
-  moveTabToClove(id, cloveId) {
+  moveTabToClove(id, cloveId, urlOverride = null) {
     const entry = this.views.get(id);
-    if (!entry || entry.tab.cloveId === cloveId) return;
+    if (!entry || entry.tab.cloveId === cloveId) return null;
 
-    const url = entry.tab.url;
+    const url = urlOverride ? normalizeUrl(urlOverride) : entry.tab.url;
     const peelLevel = entry.tab.peelLevel;
     this.closeTab(id);
-    this.createTab(cloveId, url, { peelLevel });
+    const tab = this.createTab(cloveId, url, { peelLevel });
     this.state.status = `pestaña movida a ${cloveId}`;
     this.save();
     this.onChange();
+    return tab;
   }
 
   loadURL(id, url) {

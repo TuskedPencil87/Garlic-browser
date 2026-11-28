@@ -291,6 +291,9 @@ legend { padding: 0 4px; color: var(--muted); font-size: 10px; text-transform: u
 .stacked { margin-top: 12px; }
 .small-editor { min-height: 76px; resize: vertical; font: 12px/1.5 Consolas, monospace; }
 .config-warning { margin: 10px 0 0; padding: 8px 10px; border-radius: 5px; background: #fbf2dd; color: var(--warn); font-size: 12px; }
+.custom-clove-row { display: flex; gap: 8px; margin-top: 10px; }
+.custom-clove-row input { flex: 1; min-width: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: inherit; font: inherit; }
+.custom-clove-row button { flex: none; padding: 7px 10px; }
 .form-error { margin: 10px 0 0; padding: 8px 10px; border-radius: 5px; background: #f8ebe9; color: var(--danger); font-size: 12px; }
 .file-pick { display: block; padding: 12px; border: 1px dashed var(--line); border-radius: 5px; text-align: center; color: var(--muted); cursor: pointer; }
 .file-pick:hover { border-color: var(--accent); background: var(--accent-soft); }

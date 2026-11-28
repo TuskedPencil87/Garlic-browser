@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; form-action https://duckduckgo.com; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' data:; form-action https://duckduckgo.com; base-uri 'none'">
   <title>Nueva pestaña</title>
   <link rel="stylesheet" href="newtab.css">
 </head>
 <body>
   <main>
-    <div class="brand">Garlic</div>
+    <div class="brand"><img class="brand-icon" src="assets/garlic.svg" alt="" width="64" height="64"><span>Garlic</span></div>
     <p class="tagline">Lo esencial, sin envoltorio.</p>
 
     <form action="https://duckduckgo.com/" method="get">

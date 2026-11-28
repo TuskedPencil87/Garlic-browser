@@ -9,7 +9,7 @@
 </head>
 <body>
   <header id="topbar">
-    <div class="brand">Garlic</div>
+    <div class="brand"><img class="brand-icon" src="assets/garlic.svg" alt="" width="22" height="22"><span>Garlic</span></div>
     <div class="nav">
       <button id="back" title="Atrás">←</button>
       <button id="forward" title="Adelante">→</button>
@@ -71,6 +71,10 @@
             <input id="rule-domain" type="text" placeholder="ejemplo.org o *.interno.test" spellcheck="false">
             <select id="rule-clove"></select>
             <button type="submit">Añadir</button>
+          </form>
+          <form id="clove-form" class="rule-form clove-form">
+            <input id="clove-name" type="text" placeholder="Nuevo diente personalizado" spellcheck="false" maxlength="40">
+            <button type="submit">Crear diente</button>
           </form>
         </section>
         <section>

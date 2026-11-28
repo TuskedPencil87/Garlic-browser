@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('garlic', {
   updateRule: (id, domain, cloveId) => ipcRenderer.invoke('rules:update', id, domain, cloveId),
   removeRule: (id) => ipcRenderer.invoke('rules:remove', id),
   resetRules: () => ipcRenderer.invoke('rules:reset'),
+  createClove: (name) => ipcRenderer.invoke('clove:create', name),
   requestExport: () => ipcRenderer.invoke('trenza:requestExport'),
   requestImport: () => ipcRenderer.invoke('trenza:requestImport'),
   requestInstall: () => ipcRenderer.invoke('package:requestInstall'),
