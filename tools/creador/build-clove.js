@@ -18,8 +18,10 @@ const { CLOVES } = require('../../src/main/config');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
+const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/;
 const VALID_TYPES = new Set(['extension', 'capsule']);
 const RESERVED = new Set(['manifest.json', 'signature.sig']);
+const USAGE = 'Uso: node tools\\creador\\build-clove.js <proyecto.json> [salida.clove] [clave-privada.pem]';
 
 function fail(message) {
   console.error(`Error: ${message}`);
@@ -43,6 +45,10 @@ function validate(project) {
   if (!ID_PATTERN.test(config.id || '')) throw new Error('id inválido (2–64 caracteres: a-z, 0-9 y guiones)');
   if (!VALID_TYPES.has(config.type)) throw new Error('tipo inválido (capsule o extension)');
   if (typeof config.name !== 'string' || !config.name.trim()) throw new Error('nombre ausente');
+  if (!VERSION_PATTERN.test(String(config.version || ''))) throw new Error('versión inválida (usa 1.0.0 o similar)');
+  if (config.hooks != null && (typeof config.hooks !== 'object' || Array.isArray(config.hooks))) {
+    throw new Error('hooks debe ser un objeto');
+  }
   if (!Array.isArray(config.cloves) || !config.cloves.length) throw new Error('hay que declarar al menos un diente');
 
   const knownCloves = new Set(CLOVES.map((clove) => clove.id));
@@ -63,8 +69,13 @@ function validate(project) {
   }
   const names = Object.keys(project.files);
   if (!names.includes('index.html')) throw new Error('falta index.html');
+  const entry = config.entry || 'index.html';
+  if (typeof entry !== 'string' || !names.includes(entry)) throw new Error(`la entrada ${entry} no está en files`);
   for (const name of names) {
     if (RESERVED.has(name)) throw new Error(`${name} está reservado y no puede incluirse`);
+    if (!name || name.startsWith('/') || name.includes(':') || name.split('/').includes('..')) {
+      throw new Error(`nombre de archivo no seguro: ${name}`);
+    }
   }
 
   return config;
@@ -72,7 +83,12 @@ function validate(project) {
 
 function main() {
   const [, , sourceArg, outputArg, keyArg] = process.argv;
-  if (!sourceArg) fail('Uso: node tools\\creador\\build-clove.js <proyecto.json> [salida.clove] [clave-privada.pem]');
+  if (['--help', '-h', 'help'].includes(sourceArg)) {
+    console.log(USAGE);
+    console.log('Por defecto: clave keys/dev-private.pem y salida <id>.clove junto al proyecto.');
+    return;
+  }
+  if (!sourceArg) fail(USAGE);
 
   const source = path.resolve(sourceArg);
   const keyPath = keyArg ? path.resolve(keyArg) : path.join(ROOT, 'keys', 'dev-private.pem');

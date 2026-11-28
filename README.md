@@ -33,6 +33,7 @@ Comprobaciones que abrirán Electron unos segundos:
 node node_modules\electron\cli.js test\nav-check.js
 node node_modules\electron\cli.js test\startup-check.js
 node node_modules\electron\cli.js test\capsule-check.js
+node node_modules\electron\cli.js test\overlay-check.js
 ```
 
 Versión fijada: Electron 45.5.0.
@@ -88,19 +89,53 @@ Trenza exporta un diente (pestañas, política, reglas y overrides) a un archivo
 
 La importación fusiona los datos con el estado actual: no duplica pestañas por URL ni reglas por dominio. Una contraseña incorrecta o un archivo modificado se rechazan por la autenticación GCM.
 
+## Pelado por capas
+
+El botón **0–3** de la barra superior aplica un nivel de pelado a la pestaña
+activa. Cada nivel hereda las restricciones del anterior y se puede quitar sin
+recargar: el proceso principal retira solo las hojas de estilo inyectadas con
+una clave propia y un script insertado antes de la página restaura los
+temporizadores y los medios al bajar de nivel.
+
+| Nivel | Qué limita |
+|---|---|
+| 0 | Nada: página original. |
+| 1 | **CSS complejo:** animaciones, transiciones, filtros, sombras, gradientes, transformaciones, fuentes descargadas y banners publicitarios. |
+| 2 | **Animación JS:** se pausan vídeos y audio, se ocultan carruseles y canvas, y se bloquean temporizadores, `requestAnimationFrame` y eventos de movimiento. |
+| 3 | **Solo HTML + JS esencial:** se anula todo el CSS del autor (`all: revert`) y quedan el contenido semántico y los controles con su aspecto por defecto. |
+
+El nivel se guarda por pestaña y se restaura al reiniciar. La barra de estado
+muestra siempre el nivel activo. El CSS del hook `peel:structure` de una cápsula
+se aplica como una capa adicional a partir del nivel 2 y también se retira al
+volver al 0.
+
 ## Reglas y restauración
 
 El botón **Reglas** abre el editor de reglas de clasificación y de overrides por dominio. Las reglas creadas allí se guardan como reglas de usuario y tienen prioridad sobre las predeterminadas; **Restablecer** las borra junto con los overrides.
 
 Al arrancar se recrean las pestañas guardadas en cada diente y se restaura la pestaña activa. Los identificadores se regeneran para no colisionar con la sesión anterior.
 
+## Explorador de archivos
+
+El botón **Archivos** abre un panel lateral para recorrer el equipo y abrir archivos en pestañas:
+
+- **Raíz:** unidades de Windows (`C:\`, `D:\`…) o `/` en Linux, más un acceso directo a la carpeta de inicio. El selector de la barra salta entre raíces.
+- **Navegación:** clic en una carpeta para entrar, botón `↑` para subir, `←`/`→` para recorrer el historial del panel y `Esc` para cerrarlo.
+- **Apertura:** selecciona un archivo y pulsa **Abrir** (o doble clic / `Enter`). Se abre como `file://` en una pestaña del diente **Sin clasificar**, porque un archivo local no tiene dominio.
+- **Formatos:** HTML, imágenes, PDF, vídeo, SVG y texto plano. Los ejecutables y scripts se rechazan con un mensaje visible; el panel nunca ejecuta un archivo.
+- **Límites:** la lista se ordena con carpetas primero y se limita a 2000 entradas para no bloquear la interfaz. Las rutas se resuelven en el proceso principal (`realpath`), por lo que la interfaz solo ve rutas absolutas reales y nunca recibe acceso directo a `fs`.
+
+Al abrir el panel se reduce el ancho de las vistas de pestaña, porque Electron las dibuja encima del DOM; al cerrarlo se restaura el área completa.
+
+Toda la lógica está en `src/main/files.js`; la interfaz usa los métodos `garlic.fsPanel()`, `garlic.fsRoots()`, `garlic.fsList()` y `garlic.fsOpen()` del bridge.
+
 ## Estructura
 
 ```
-src/main/      estado, clasificación, bloqueo, pestañas, paquetes, permisos, Trenza
+src/main/      estado, clasificación, bloqueo, pestañas, paquetes, permisos, Trenza, archivos
 src/shared/    lector y escritor ZIP sin dependencias
 src/preload/   bridges seguro de la interfaz y de cápsulas
-src/ui/        interfaz mínima (barra, rail, revisión, reglas)
+src/ui/        interfaz mínima (barra, rail, revisión, reglas, explorador)
 scripts/       generación de claves y empaquetado firmado
 tools/creador/ editor visual de páginas .clove y firmador (standalone)
 examples/      paquetes de ejemplo
@@ -112,7 +147,10 @@ test/          comprobaciones automáticas y comprobación de arranque
 - **Dientes:** Social, Lectura, Trabajo y Sin clasificar. Cada uno con sesión y política propias.
 - **Clasificación:** reglas locales de dominio con motivo visible y override por dominio.
 - **Traslado:** mover una pestaña lleva la URL; la sesión permanece en su diente.
-- **Pelado:** tres capas reversibles (`Ctrl+Shift+P` para avanzar).
+- **Pelado:** tres capas acumulativas y reversibles. `Ctrl+Shift+P` avanza y
+  `Ctrl+Shift+O` retrocede; los botones `0`–`3` saltan a un nivel concreto.
+  Nivel 1 elimina el CSS complejo, nivel 2 detiene las animaciones y temporizadores
+  de JS, nivel 3 deja solo HTML con estilos por defecto y JS esencial.
 - **Bloqueo:** listas locales por diente; sin peticiones de red del navegador.
 - **`clove://`:** páginas locales autocontenidas; sin DNS. El protocolo se
   registra también en cada sesión aislada de cápsula, no solo en la sesión
@@ -126,6 +164,7 @@ test/          comprobaciones automáticas y comprobación de arranque
 | `Ctrl+1..4` | Cambiar de diente |
 | `Ctrl+Shift+1..4` | Mover la pestaña activa al diente |
 | `Ctrl+Shift+P` | Avanzar una capa de pelado |
+| `Ctrl+Shift+O` | Retroceder una capa de pelado |
 | `Ctrl+T` | Nueva pestaña |
 | `Ctrl+L` | Enfocar la barra de dirección |
 

@@ -77,32 +77,6 @@ const BLOCK_LISTS = {
   ]
 };
 
-const PEEL_CSS = {
-  1: `
-    [class*="ad-"], [class*="-ad"], [id*="ad-"], [id*="-ad"],
-    [class*="popup"], [id*="popup"], [class*="overlay"], [id*="overlay"],
-    [class*="cookie-banner"], [id*="cookie-banner"],
-    [aria-label*="Cookie"] { display: none !important; }
-  `,
-  2: `
-    header, nav, footer, aside,
-    [role="banner"], [role="navigation"],
-    [class*="sidebar"], [id*="sidebar"],
-    [class*="comments"], [id*="comments"] { display: none !important; }
-  `,
-  3: `
-    body > *:not(main):not(article):not([role="main"]) { display: none !important; }
-    main, article, [role="main"] {
-      max-width: 68ch;
-      margin: 40px auto;
-      padding: 0 24px;
-      font-size: 17px;
-      line-height: 1.7;
-    }
-    img { max-width: 100%; height: auto; }
-  `
-};
-
 const SEARCH_BASE = 'https://duckduckgo.com/?q=';
 
 function searchUrl(query) {
@@ -120,4 +94,4 @@ function normalizeUrl(input) {
   return searchUrl(value);
 }
 
-module.exports = { CLOVES, DEFAULT_RULES, BLOCK_LISTS, PEEL_CSS, SEARCH_BASE, searchUrl, normalizeUrl };
+module.exports = { CLOVES, DEFAULT_RULES, BLOCK_LISTS, SEARCH_BASE, searchUrl, normalizeUrl };

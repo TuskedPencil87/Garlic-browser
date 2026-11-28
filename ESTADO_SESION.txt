@@ -340,4 +340,41 @@ preparado para GitHub sin subir nada.
 
 Verificaciones: npm run package -> Garlic.exe (250 MB) y binario Linux (234 MB)
 generados; contenido del asar inspeccionado con @electron/asar; npm test OK.
+
+--------------------------------------------------------------------------------
+14. EXPLORADOR DE ARCHIVOS (2026-11-27)
+--------------------------------------------------------------------------------
+Peticion del usuario: explorar archivos del ordenador. Decisiones cerradas:
+explorar y abrir en pestanas, desde todo el equipo, con boton en la barra y
+panel lateral parecido al de Reglas.
+
+- src/main/files.js (nuevo): roots() (unidades Windows '/' en Unix + inicio),
+  list() (realpath, ordena carpetas primero, limite 2000 entradas, informa del
+  padre), isOpenable() (lista blanca de formatos: HTML, imagenes, PDF, video,
+  SVG y texto; excluye ejecutables/scripts) y fileForOpen() (pathToFileURL).
+- src/main/index.js: IPC fs:roots, fs:list y fs:open. fs:open crea la pestaña
+  en 'sin-clasificar' (un file:// no tiene dominio), le pone el nombre del
+  archivo como titulo y devuelve errores legibles en { ok:false, error }.
+- src/preload/ui.js: garlic.fsPanel(), fsRoots(), fsList() y fsOpen(). La UI no
+  recibe fs. fs:panel ajusta geometry() para reducir el area de las vistas mientras
+  el panel esta abierto: las WebContentsView se dibujan sobre el DOM y taparian
+  el panel si no se reservara ese ancho.
+- src/ui/index.html: boton "Archivos" y panel lateral #files-panel con
+  historial (atras/adelante), subir, selector de raices, lista, seleccion,
+  boton Abrir y mensajes de error.
+- src/ui/app.js: render del panel, navegacion, seleccion, doble clic/Enter/Esc
+  y carga de raices al abrir (arranca en la carpeta de inicio).
+- src/ui/styles.css: estilos del panel lateral y de las filas de archivos.
+- test/files.js anadido a npm test; test/fs-ipc-check.js es comprobacion manual
+  con Electron real (no entra en npm test, como startup-check.js).
+
+Verificaciones: npm test -> ... creator OK / files OK. fs-ipc-check.js ->
+FS IPC OK (raices, listado, apertura file://, rechazo de .exe y de ruta
+relativa). UI probada con un harness del bridge garlic: apertura del panel,
+entrada en carpetas, subir, atras, seleccion, Enter, doble clic y Esc, sin
+errores de consola.
+
+Nota: el panel permite navegar todo el equipo por decision del usuario; el
+acceso efectivo sigue limitado por los permisos del proceso. Los archivos se
+abren para visualizarse, nunca se ejecutan como programas.
 ================================================================================

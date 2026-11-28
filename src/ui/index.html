@@ -18,15 +18,16 @@
       <button id="install" title="Instalar paquete .clove">Instalar</button>
       <button id="addkey" title="Añadir clave de firma">Clave</button>
       <button id="rules" title="Editar reglas de clasificación">Reglas</button>
+      <button id="files" title="Explorar archivos del equipo y abrirlos en pestañas">Archivos</button>
       <button id="export" title="Exportar el diente activo como Trenza cifrada">Exportar</button>
       <button id="import" title="Importar una Trenza cifrada">Importar</button>
     </div>
     <input id="address" type="text" spellcheck="false" placeholder="Dirección">
-    <div class="peel" title="Capas de pelado">
-      <button data-peel="0" class="active">0</button>
-      <button data-peel="1">1</button>
-      <button data-peel="2">2</button>
-      <button data-peel="3">3</button>
+    <div class="peel" title="Capas de pelado (Ctrl+Shift+P avanza, Ctrl+Shift+O retrocede)">
+      <button data-peel="0" class="active" title="Original">0</button>
+      <button data-peel="1" title="Sin CSS complejo">1</button>
+      <button data-peel="2" title="Sin animación JS">2</button>
+      <button data-peel="3" title="Solo HTML y JS esencial">3</button>
     </div>
     <div class="window-controls">
       <button id="min" title="Minimizar">—</button>
@@ -42,6 +43,7 @@
 
   <footer id="statusbar">
     <span id="reason"></span>
+    <span id="peel-info" title="Nivel de pelado actual"></span>
     <span id="blocked"></span>
   </footer>
 
@@ -79,6 +81,27 @@
       <div class="actions">
         <button id="rules-reset" title="Borra reglas de usuario y overrides">Restablecer</button>
         <button id="panel-close">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="files-panel" class="hidden">
+    <div class="files-inner">
+      <div class="files-head">
+        <strong>Archivos del equipo</strong>
+        <button id="files-close" title="Cerrar panel">×</button>
+      </div>
+      <div class="files-toolbar">
+        <button id="files-back" title="Atrás en el explorador">←</button>
+        <button id="files-forward" title="Adelante en el explorador">→</button>
+        <button id="files-up" title="Carpeta superior">↑</button>
+        <select id="files-roots" title="Unidades y carpetas de inicio" aria-label="Unidades"></select>
+      </div>
+      <div id="files-path" class="files-path"></div>
+      <div id="files-list" class="files-list" role="listbox" aria-label="Archivos y carpetas"></div>
+      <div class="files-foot">
+        <span id="files-info"></span>
+        <button id="files-open" title="Abrir el archivo seleccionado">Abrir</button>
       </div>
     </div>
   </div>

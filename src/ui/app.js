@@ -5,8 +5,19 @@ let current = null;
 let activeReview = null;
 let editingRuleId = null;
 
+// Estado del explorador de archivos (historial local al panel).
+let fsHistory = [];
+let fsIndex = -1;
+let fsCurrent = null;
+let fsSelected = null;
+let fsRootsLoaded = false;
+let fsRootList = [];
+let fsMessage = '';
+let fsMessageError = false;
+
 function openReview(review) {
   activeReview = review;
+  garlic.overlay('review', true);
   $('modal-title').textContent = review.title;
   $('modal-body').textContent = review.body;
   $('modal-confirm').disabled = Boolean(review.blocked);
@@ -27,6 +38,7 @@ function closeReview(accepted) {
   const passphrase = $('modal-input').value;
   activeReview = null;
   $('modal').classList.add('hidden');
+  garlic.overlay('review', false);
   garlic.resolveReview(token, accepted, passphrase);
 }
 
@@ -98,16 +110,228 @@ function renderPanel() {
   }
 }
 
-function openPanel() {
+async function openPanel() {
+  await garlic.overlay('rules', true);
   $('panel').classList.remove('hidden');
   renderPanel();
 }
 
-function closePanel() {
+async function closePanel() {
   $('panel').classList.add('hidden');
   editingRuleId = null;
   $('rule-domain').value = '';
   $('rule-form').querySelector('button[type="submit"]').textContent = 'Añadir';
+  await garlic.overlay('rules', false);
+}
+
+// ---------------------------------------------------------------------------
+// Explorador de archivos
+// ---------------------------------------------------------------------------
+
+function filesPanelOpen() {
+  return !$('files-panel').classList.contains('hidden');
+}
+
+function formatSize(bytes) {
+  const value = Number(bytes);
+  if (!Number.isFinite(value) || value < 0) return '';
+  if (value < 1024) return `${value} B`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let amount = value / 1024;
+  let unit = 0;
+  while (amount >= 1024 && unit < units.length - 1) {
+    amount /= 1024;
+    unit += 1;
+  }
+  return `${amount >= 10 ? Math.round(amount) : amount.toFixed(1)} ${units[unit]}`;
+}
+
+function updateFilesInfo() {
+  const info = $('files-info');
+  info.textContent = fsMessage || (fsSelected
+    ? `${fsSelected.name} · ${formatSize(fsSelected.size)} · doble clic o Abrir`
+    : fsCurrent ? `${fsCurrent.total} elementos` : '');
+  info.classList.toggle('error', fsMessageError);
+}
+
+function setFilesMessage(text, isError = false) {
+  fsMessage = text || '';
+  fsMessageError = Boolean(isError);
+  updateFilesInfo();
+}
+
+function updateFilesNav() {
+  $('files-back').disabled = fsIndex <= 0;
+  $('files-forward').disabled = fsIndex < 0 || fsIndex >= fsHistory.length - 1;
+  $('files-up').disabled = !fsCurrent || !fsCurrent.parent;
+  $('files-open').disabled = !fsSelected || fsSelected.type !== 'file';
+}
+
+function selectFile(entry, row) {
+  for (const other of $('files-list').querySelectorAll('.file-row.selected')) {
+    other.classList.remove('selected');
+  }
+  if (!entry || entry.type !== 'file') {
+    fsSelected = null;
+    updateFilesInfo();
+    updateFilesNav();
+    return;
+  }
+  fsSelected = entry;
+  if (row) row.classList.add('selected');
+  setFilesMessage('');
+  updateFilesNav();
+}
+
+async function renderFilesResult(result) {
+  const list = $('files-list');
+  list.replaceChildren();
+  fsSelected = null;
+
+  if (!result || !result.ok) {
+    setFilesMessage(result ? result.error : 'No se pudo leer la carpeta', true);
+    updateFilesNav();
+    return;
+  }
+
+  $('files-path').textContent = result.path;
+  for (const entry of result.entries) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = `file-row ${entry.type}${entry.link ? ' link' : ''}`;
+    row.dataset.type = entry.type;
+    row.setAttribute('role', 'option');
+    row.title = entry.path;
+
+    const icon = document.createElement('span');
+    icon.className = 'file-icon';
+    icon.textContent = entry.type === 'dir' ? '📁' : entry.type === 'file' ? '📄' : '•';
+
+    const name = document.createElement('span');
+    name.className = 'file-name';
+    name.textContent = `${entry.name}${entry.link ? ' ↗' : ''}`;
+
+    const size = document.createElement('span');
+    size.className = 'file-size';
+    size.textContent = entry.type === 'file' ? formatSize(entry.size) : '';
+
+    row.append(icon, name, size);
+    row.addEventListener('click', () => {
+      if (entry.type === 'dir') filesGo(entry.path);
+      else selectFile(entry, row);
+    });
+    row.addEventListener('dblclick', () => {
+      if (entry.type === 'file') openFile(entry.path);
+    });
+    list.appendChild(row);
+  }
+
+  if (result.truncated) {
+    const note = document.createElement('div');
+    note.className = 'files-note';
+    note.textContent = `Mostrando ${result.entries.length} de ${result.total} elementos.`;
+    list.appendChild(note);
+  }
+
+  setFilesMessage(`${result.total} elementos${result.truncated ? ' (lista limitada)' : ''}`);
+  updateFilesNav();
+}
+
+async function filesGo(targetPath, record = true) {
+  const result = await garlic.fsList(targetPath);
+  if (!result || !result.ok) {
+    setFilesMessage(result ? result.error : 'No se pudo leer la carpeta', true);
+    return false;
+  }
+  if (record) {
+    if (fsIndex < fsHistory.length - 1) fsHistory = fsHistory.slice(0, fsIndex + 1);
+    fsHistory.push(result.path);
+    fsIndex = fsHistory.length - 1;
+  }
+  fsCurrent = result;
+  if (fsRootList.some((root) => root.path === result.path)) $('files-roots').value = result.path;
+  await renderFilesResult(result);
+  return true;
+}
+
+async function openFile(filePath) {
+  setFilesMessage('Abriendo…');
+  const result = await garlic.fsOpen(filePath);
+  if (!result || !result.ok) {
+    setFilesMessage(result ? result.error : 'No se pudo abrir el archivo', true);
+    return;
+  }
+  setFilesMessage(`Abierto en una pestaña: ${result.name}`);
+}
+
+async function loadFilesRoots() {
+  if (fsRootsLoaded) return;
+  fsRootList = await garlic.fsRoots();
+  const select = $('files-roots');
+  select.replaceChildren();
+  for (const root of fsRootList) {
+    const option = document.createElement('option');
+    option.value = root.path;
+    option.textContent = root.name;
+    select.appendChild(option);
+  }
+  fsRootsLoaded = true;
+}
+
+async function openFilesPanel() {
+  await garlic.fsPanel(true);
+  $('files-panel').classList.remove('hidden');
+  $('files').classList.add('active');
+  if (!fsHistory.length) {
+    await loadFilesRoots();
+    const start = fsRootList.find((root) => root.kind === 'home') || fsRootList[0];
+    if (start) await filesGo(start.path);
+  } else {
+    updateFilesNav();
+  }
+}
+
+function closeFilesPanel() {
+  if (!filesPanelOpen()) return;
+  $('files-panel').classList.add('hidden');
+  $('files').classList.remove('active');
+  garlic.fsPanel(false);
+}
+
+function bindFiles() {
+  $('files').addEventListener('click', () => {
+    if (filesPanelOpen()) closeFilesPanel();
+    else openFilesPanel();
+  });
+  $('files-close').addEventListener('click', closeFilesPanel);
+  $('files-up').addEventListener('click', () => {
+    if (fsCurrent && fsCurrent.parent) filesGo(fsCurrent.parent);
+  });
+  $('files-back').addEventListener('click', () => {
+    if (fsIndex > 0) {
+      fsIndex -= 1;
+      filesGo(fsHistory[fsIndex], false);
+    }
+  });
+  $('files-forward').addEventListener('click', () => {
+    if (fsIndex < fsHistory.length - 1) {
+      fsIndex += 1;
+      filesGo(fsHistory[fsIndex], false);
+    }
+  });
+  $('files-roots').addEventListener('change', (event) => filesGo(event.target.value));
+  $('files-open').addEventListener('click', () => {
+    if (fsSelected) openFile(fsSelected.path);
+  });
+  $('files-list').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && fsSelected) openFile(fsSelected.path);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || activeReview) return;
+    if (filesPanelOpen()) closeFilesPanel();
+    else if (!$('panel').classList.contains('hidden')) closePanel();
+  });
+  updateFilesNav();
 }
 
 function render(state) {
@@ -187,8 +411,17 @@ function render(state) {
   $('blocked').textContent = `bloqueados: ${Object.values(state.blocked).reduce((sum, n) => sum + n, 0)}`;
 
   document.querySelectorAll('[data-peel]').forEach((button) => {
+    const level = state.peelLevels && state.peelLevels[Number(button.dataset.peel)];
+    if (level) button.title = `${level.name} — ${level.description}`;
     button.classList.toggle('active', Number(button.dataset.peel) === state.peelLevel);
   });
+
+  const peelInfo = $('peel-info');
+  if (peelInfo) {
+    const info = state.peelInfo || { short: `Nivel ${state.peelLevel}` };
+    peelInfo.textContent = `pelado ${state.peelLevel}: ${info.short}`;
+    peelInfo.title = info.description || '';
+  }
 
   renderPanel();
 }
@@ -205,6 +438,7 @@ function bind() {
   $('install').addEventListener('click', () => garlic.requestInstall());
   $('addkey').addEventListener('click', () => garlic.requestKey());
   $('rules').addEventListener('click', openPanel);
+  bindFiles();
   $('export').addEventListener('click', () => garlic.requestExport());
   $('import').addEventListener('click', () => garlic.requestImport());
   $('panel-close').addEventListener('click', closePanel);

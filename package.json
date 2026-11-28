@@ -7,7 +7,7 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron . --enable-logging",
-    "test": "node test/smoke.js && node test/package-smoke.js && node test/rules.js && node test/permissions.js && node test/trenza.js && node test/creator.js",
+    "test": "node test/smoke.js && node test/package-smoke.js && node test/rules.js && node test/permissions.js && node test/trenza.js && node test/creator.js && node test/files.js && node test/peel.js",
     "keygen": "node scripts/keygen.js",
     "pack": "node scripts/pack.js",
     "creador": "node tools/creador/build-clove.js",

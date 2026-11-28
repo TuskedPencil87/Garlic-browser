@@ -3,9 +3,10 @@
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { WebContentsView, BrowserView, session } = require('electron');
-const { PEEL_CSS, normalizeUrl } = require('./config');
+const { normalizeUrl } = require('./config');
 const { classify } = require('./classification');
 const { allows } = require('./permissions');
+const peel = require('./peel');
 
 const ViewClass = WebContentsView || BrowserView;
 const NEWTAB_URL = pathToFileURL(path.join(__dirname, '..', 'ui', 'newtab.html')).href;
@@ -21,6 +22,7 @@ class BrowserManager {
     this.onChange = () => {};
     this.peelCssProvider = () => '';
     this.packageProvider = () => null;
+    this.pagePreload = null;
     this.capsulePreload = null;
     this.cloveProtocolHandler = null;
     this.capsuleSessions = new Set();
@@ -121,6 +123,14 @@ class BrowserManager {
     const pkg = capsule ? this.packageProvider(capsuleId) : null;
     const canReadDom = allows(pkg, 'read:dom', cloveId);
 
+    const policy = this.policyFor(cloveId);
+    const initialPeel = peel.clamp(Number.isInteger(options.peelLevel) ? options.peelLevel : policy.peelOnLoad || 0);
+    const peelSource = peel.preloadScript().replace('__GARLIC_INITIAL_LEVEL__', String(initialPeel));
+    const argumentsForView = [
+      `--garlic-peel-script=${Buffer.from(peelSource, 'utf8').toString('base64')}`
+    ];
+    if (canReadDom) argumentsForView.push('--garlic-capsule-bridge');
+
     const view = new ViewClass({
       webPreferences: {
         session: usedSession,
@@ -129,25 +139,31 @@ class BrowserManager {
         sandbox: true,
         webSecurity: true,
         javascript: capsule ? canReadDom : true,
-        preload: canReadDom ? this.capsulePreload : null
+        preload: this.pagePreload || null,
+        additionalArguments: argumentsForView
       }
     });
 
-    const policy = this.policyFor(cloveId);
     const tab = {
       id,
       cloveId,
       url: targetUrl,
       title: options.title || 'Nueva pestaña',
-      peelLevel: Number.isInteger(options.peelLevel) ? options.peelLevel : policy.peelOnLoad || 0,
-      cssKey: null
+      peelLevel: initialPeel,
+      peelKeys: [],
+      peelApplied: []
     };
 
     this.views.set(id, { view, tab });
     this.state.tabs[cloveId].push(tab);
 
+    view.webContents.on('did-start-navigation', () => {
+      tab.peelKeys = [];
+      tab.peelApplied = [];
+    });
+
     view.webContents.on('did-finish-load', () => {
-      if (tab.peelLevel > 0) this.applyPeel(id, tab.peelLevel, false);
+      this.applyPeel(id, tab.peelLevel, false);
       this.save();
       this.onChange();
     });
@@ -259,29 +275,61 @@ class BrowserManager {
     } catch {}
   }
 
+  setPeelLayer(wc, key, css) {
+    if (wc.isDestroyed()) return;
+    const escapedKey = JSON.stringify(key);
+    const escapedCss = JSON.stringify(css);
+    const script = `(()=>{const s=document.getElementById(${escapedKey})||document.createElement('style');`
+      + `s.id=${escapedKey};s.textContent=${escapedCss};`
+      + `(document.head||document.documentElement).appendChild(s);})()`;
+    wc.executeJavaScript(script).catch(() => {});
+  }
+
+  removePeelLayer(wc, key) {
+    if (wc.isDestroyed()) return;
+    const script = `(()=>{const s=document.getElementById(${JSON.stringify(key)});if(s)s.remove();})()`;
+    wc.executeJavaScript(script).catch(() => {});
+  }
+
   applyPeel(id, level, notify = true) {
     const entry = this.views.get(id);
     if (!entry) return;
 
     const wc = entry.view.webContents;
-    if (entry.tab.cssKey) {
-      try {
-        wc.removeInsertedCSS(entry.tab.cssKey);
-      } catch {}
-      entry.tab.cssKey = null;
+    const safeLevel = peel.clamp(level);
+    const wanted = [];
+    for (let n = 1; n <= safeLevel; n += 1) wanted.push(peel.keyFor(id, n));
+    if (safeLevel >= 2) wanted.push(peel.keyFor(id, 'clove'));
+
+    // Quitar solo las capas que ya no corresponden: cada nivel es reversible.
+    const applied = entry.tab.peelApplied || [];
+    for (const key of applied) {
+      if (wanted.includes(key)) continue;
+      this.removePeelLayer(wc, key);
+    }
+    const stillApplied = applied.filter((key) => wanted.includes(key));
+
+    for (let n = 1; n <= safeLevel; n += 1) {
+      const key = peel.keyFor(id, n);
+      if (stillApplied.includes(key)) continue;
+      this.setPeelLayer(wc, key, peel.cssFor(n));
+      stillApplied.push(key);
+    }
+    if (safeLevel >= 2) {
+      const key = peel.keyFor(id, 'clove');
+      const extra = String(this.peelCssProvider(entry.tab.cloveId) || '').trim();
+      if (extra && !stillApplied.includes(key)) {
+        this.setPeelLayer(wc, key, extra);
+        stillApplied.push(key);
+      }
     }
 
-    const safeLevel = Math.max(0, Math.min(3, Number(level) || 0));
-    if (safeLevel > 0 && !wc.isDestroyed()) {
-      const base = [1, 2, 3].filter((n) => n <= safeLevel).map((n) => PEEL_CSS[n]);
-      const extra = safeLevel >= 2 ? this.peelCssProvider(entry.tab.cloveId) : '';
-      const css = [...base, extra].filter(Boolean).join('\n');
-      const key = `garlic-peel-${id}-${Date.now()}`;
-      wc.insertCSS(css, { key });
-      entry.tab.cssKey = key;
-    }
-
+    entry.tab.peelKeys = wanted;
+    entry.tab.peelApplied = stillApplied;
     entry.tab.peelLevel = safeLevel;
+    if (!wc.isDestroyed()) {
+      wc.executeJavaScript(`window.__garlicSetPeel && window.__garlicSetPeel(${safeLevel})`).catch(() => {});
+    }
     if (notify) {
       this.save();
       this.onChange();

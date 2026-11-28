@@ -12,17 +12,25 @@ const stateStore = require('./state');
 const { classify, hostOf } = require('./classification');
 const { setupBlocking } = require('./blocking');
 const { createPackageManager } = require('./packages');
+const files = require('./files');
 const BrowserManager = require('./browser');
 const { DEFAULT_RULES } = require('./config');
+const peel = require('./peel');
 
 const UI_PATH = path.join(__dirname, '..', 'ui', 'index.html');
 const PRELOAD_PATH = path.join(__dirname, '..', 'preload', 'ui.js');
 const CAPSULE_PRELOAD_PATH = path.join(__dirname, '..', 'preload', 'capsule.js');
+const PAGE_PRELOAD_PATH = path.join(__dirname, '..', 'preload', 'page.js');
 const RAIL_WIDTH = 176;
 const TOP_HEIGHT = 48;
 const STATUS_HEIGHT = 28;
+const FILES_PANEL_WIDTH = 430;
 
 let win = null;
+// Paneles que se dibujan sobre el área de las pestañas. Las vistas nativas
+// (WebContentsView) se pintan encima del DOM, hay que apartarlas mientras haya
+// un panel abierto o el diálogo queda detrás de la página.
+const overlays = { files: false, rules: false, review: false };
 let manager = null;
 let state = null;
 let packages = null;
@@ -31,12 +39,28 @@ let reviewCounter = 0;
 
 function geometry() {
   const bounds = win ? win.getBounds() : { width: 1280, height: 800 };
+
+  // Los diálogos centrados tapan el área de pestañas: la vista se reduce a un
+  // píxel mientras están abiertos y vuelve a su tamaño al cerrarlos.
+  if (overlays.rules || overlays.review) {
+    return { x: RAIL_WIDTH, y: TOP_HEIGHT, width: 1, height: 1 };
+  }
+
+  // El explorador de archivos ocupa el lateral derecho; basta con estrechar
+  // la vista para que no quede encima del panel.
+  const panelWidth = overlays.files ? Math.min(FILES_PANEL_WIDTH, Math.round(bounds.width * 0.48)) : 0;
   return {
     x: RAIL_WIDTH,
     y: TOP_HEIGHT,
-    width: Math.max(1, bounds.width - RAIL_WIDTH),
+    width: Math.max(1, bounds.width - RAIL_WIDTH - panelWidth),
     height: Math.max(1, bounds.height - TOP_HEIGHT - STATUS_HEIGHT)
   };
+}
+
+function setOverlay(name, open) {
+  if (!(name in overlays)) return;
+  overlays[name] = Boolean(open);
+  if (manager) manager.setGeometry(geometry());
 }
 
 function snapshot() {
@@ -68,6 +92,8 @@ function snapshot() {
     overrides: { ...state.overrides },
     status: state.status,
     peelLevel: active ? active.tab.peelLevel : 0,
+    peelInfo: peel.describe(active ? active.tab.peelLevel : 0),
+    peelLevels: peel.levels(),
     packages: packages ? packages.list().map((item) => ({
       id: item.id,
       name: item.name,
@@ -184,7 +210,26 @@ function handleInput(event, input) {
   if (input.shift && key === 'p') {
     event.preventDefault();
     const active = manager && manager.activeEntry();
-    if (active) manager.applyPeel(active.tab.id, (active.tab.peelLevel + 1) % 4);
+    if (active) {
+      const next = active.tab.peelLevel >= 3 ? 0 : active.tab.peelLevel + 1;
+      manager.applyPeel(active.tab.id, next);
+      state.status = `pelado: ${peel.describe(next).name}`;
+      stateStore.saveState();
+      pushState();
+    }
+    return;
+  }
+
+  if (input.shift && key === 'o') {
+    event.preventDefault();
+    const active = manager && manager.activeEntry();
+    if (active) {
+      const next = active.tab.peelLevel <= 0 ? 3 : active.tab.peelLevel - 1;
+      manager.applyPeel(active.tab.id, next);
+      state.status = `pelado: ${peel.describe(next).name}`;
+      stateStore.saveState();
+      pushState();
+    }
     return;
   }
 
@@ -227,6 +272,7 @@ function createWindow() {
   manager.peelCssProvider = (cloveId) => packages.peelCssFor(cloveId);
   manager.packageProvider = (id) => packages.get(id);
   manager.capsulePreload = CAPSULE_PRELOAD_PATH;
+  manager.pagePreload = PAGE_PRELOAD_PATH;
   manager.cloveProtocolHandler = cloveRequest;
   manager.setGeometry(geometry());
 
@@ -355,9 +401,48 @@ function registerIpc() {
   ipcMain.handle('nav:forward', () => manager.navigation('forward'));
   ipcMain.handle('nav:reload', () => manager.navigation('reload'));
 
+  ipcMain.handle('ui:overlay', (_event, name, open) => setOverlay(name, open));
+
+  ipcMain.handle('fs:panel', (_event, open) => setOverlay('files', open));
+
+  ipcMain.handle('fs:roots', () => files.roots());
+
+  ipcMain.handle('fs:list', (_event, dirPath) => {
+    try {
+      return { ok: true, ...files.list(dirPath) };
+    } catch (error) {
+      return { ok: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle('fs:open', (_event, filePath) => {
+    try {
+      const file = files.fileForOpen(filePath);
+      if (!files.isOpenable(file.name)) {
+        throw new Error(`Formato no compatible: ${path.extname(file.name) || 'sin extensión'}`);
+      }
+      // Los archivos locales no tienen dominio: van a Sin clasificar.
+      const cloveId = state.cloves.some((clove) => clove.id === 'sin-clasificar')
+        ? 'sin-clasificar'
+        : state.cloves[0].id;
+      const tab = manager.createTab(cloveId, file.url);
+      tab.title = file.name;
+      state.status = `archivo local: ${file.name}`;
+      stateStore.saveState();
+      pushState();
+      return { ok: true, id: tab.id, url: file.url, name: file.name };
+    } catch (error) {
+      return { ok: false, error: error.message };
+    }
+  });
+
   ipcMain.handle('peel:set', (_event, level) => {
     const active = manager.activeEntry();
-    if (active) manager.applyPeel(active.tab.id, level);
+    if (active) {
+      manager.applyPeel(active.tab.id, level);
+      state.status = `pelado: ${peel.describe(active.tab.peelLevel).name}`;
+      stateStore.saveState();
+    }
     pushState();
   });
 
