@@ -12,9 +12,11 @@ La persistencia usa JSON en `userData`. No se usa SQLite porque el navegador no 
 
 ## Ejecutar
 
-Requiere Node.js 18+ y Electron instalado. Para abrirlo con doble clic, usa **`Abrir Garlic.bat`** en la raíz del proyecto (añade `C:\Program Files\nodejs` al PATH si hace falta).
+Requiere Node.js 18+ y Electron instalado. Para abrirlo con doble clic, usa **`Abrir Garlic.bat`** en la raíz del proyecto. Si existe la versión compilada (`dist\Garlic-win32-x64\Garlic.exe`), el `.bat` la abre y Windows la muestra como **Garlic** con su icono; si no existe, arranca en modo desarrollo.
 
-Desde PowerShell:
+`npm start` ejecuta Electron directamente, así que en el administrador de tareas aparece como **Electron**. Para que aparezca con el nombre e icono de Garlic, usa el ejecutable compilado.
+
+Desde PowerShell (modo desarrollo):
 
 ```powershell
 npm install

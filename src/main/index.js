@@ -17,6 +17,31 @@ const { DownloadManager } = require('./downloads');
 const BrowserManager = require('./browser');
 const peel = require('./peel');
 
+// Windows usa el nombre y el AppUserModelID para agrupar la aplicación en el
+// administrador de tareas, la barra de tareas y las notificaciones. Se fijan
+// antes de crear ventanas.
+const APP_NAME = 'Garlic';
+const APP_ID = 'com.garlic.browser';
+const LEGACY_USER_DATA = 'garlic-browser';
+
+// Mantiene la carpeta de datos original aunque el nombre visible sea Garlic:
+// cambiar app.name antes de resolver userData haría que Electron creara otra
+// carpeta y el navegador parecería vacío. Solo se redirigen las rutas por
+// defecto; los tests y un --user-data-dir personalizado no se tocan.
+const appDataPath = app.getPath('appData');
+const currentUserData = app.getPath('userData');
+const defaultUserData = new Set([
+  path.join(appDataPath, LEGACY_USER_DATA),
+  path.join(appDataPath, APP_NAME),
+  path.join(appDataPath, 'Electron')
+]);
+if (defaultUserData.has(currentUserData)) {
+  app.setPath('userData', path.join(appDataPath, LEGACY_USER_DATA));
+}
+
+app.setName(APP_NAME);
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
+
 const UI_PATH = path.join(__dirname, '..', 'ui', 'index.html');
 const PRELOAD_PATH = path.join(__dirname, '..', 'preload', 'ui.js');
 const CAPSULE_PRELOAD_PATH = path.join(__dirname, '..', 'preload', 'capsule.js');
@@ -351,6 +376,7 @@ function createWindow() {
     height: 800,
     minWidth: 900,
     minHeight: 600,
+    title: APP_NAME,
     frame: false,
     backgroundColor: '#f4f1ea',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
