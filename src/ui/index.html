@@ -10,17 +10,13 @@
 <body>
   <header id="topbar">
     <div class="brand"><img class="brand-icon" src="assets/garlic.svg" alt="" width="22" height="22"><span>Garlic</span></div>
+    <button id="rail-toggle" title="Ocultar panel de pestañas (Ctrl+B)" aria-label="Ocultar panel de pestañas">⟨</button>
     <div class="nav">
       <button id="back" title="Atrás">←</button>
       <button id="forward" title="Adelante">→</button>
       <button id="reload" title="Recargar">⟳</button>
       <button id="newtab" title="Nueva pestaña">+</button>
-      <button id="install" title="Instalar paquete .clove">Instalar</button>
-      <button id="addkey" title="Añadir clave de firma">Clave</button>
-      <button id="rules" title="Editar reglas de clasificación">Reglas</button>
-      <button id="files" title="Explorar archivos del equipo y abrirlos en pestañas">Archivos</button>
-      <button id="export" title="Exportar el diente activo como Trenza cifrada">Exportar</button>
-      <button id="import" title="Importar una Trenza cifrada">Importar</button>
+      <button id="menu" title="Instalar, claves, reglas, archivos, descargas y Trenza" aria-haspopup="menu">Menú <span id="downloads-badge" class="badge hidden"></span></button>
     </div>
     <input id="address" type="text" spellcheck="false" placeholder="Dirección">
     <div class="peel" title="Capas de pelado (Ctrl+Shift+P avanza, Ctrl+Shift+O retrocede)">
@@ -38,6 +34,7 @@
 
   <div id="body">
     <aside id="rail"></aside>
+    <button id="rail-expand" class="hidden" title="Mostrar panel de pestañas (Ctrl+B)" aria-label="Mostrar panel de pestañas">⟩</button>
     <main id="stage"></main>
   </div>
 
@@ -68,7 +65,7 @@
           <h3>Reglas vigentes</h3>
           <div id="rules-list" class="list"></div>
           <form id="rule-form" class="rule-form">
-            <input id="rule-domain" type="text" placeholder="ejemplo.org o *.interno.test" spellcheck="false">
+            <input id="rule-domain" type="text" placeholder="URL o dominio (ejemplo.org)" spellcheck="false">
             <select id="rule-clove"></select>
             <button type="submit">Añadir</button>
           </form>
@@ -76,6 +73,8 @@
             <input id="clove-name" type="text" placeholder="Nuevo diente personalizado" spellcheck="false" maxlength="40">
             <button type="submit">Crear diente</button>
           </form>
+          <h3 class="clove-list-title">Dientes personalizados</h3>
+          <div id="cloves-list" class="list compact"></div>
         </section>
         <section>
           <h3>Overrides de dominio</h3>
@@ -83,7 +82,7 @@
         </section>
       </div>
       <div class="actions">
-        <button id="rules-reset" title="Borra reglas de usuario y overrides">Restablecer</button>
+        <button id="rules-reset" title="Recupera las reglas predeterminadas y borra reglas de usuario y overrides">Restablecer</button>
         <button id="panel-close">Cerrar</button>
       </div>
     </div>
@@ -106,6 +105,30 @@
       <div class="files-foot">
         <span id="files-info"></span>
         <button id="files-open" title="Abrir el archivo seleccionado">Abrir</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="downloads-panel" class="hidden">
+    <div class="downloads-inner">
+      <div class="downloads-head">
+        <strong>Descargas</strong>
+        <button id="downloads-close" title="Cerrar panel">×</button>
+      </div>
+      <div class="downloads-toolbar">
+        <span id="downloads-dir" class="downloads-dir" title="Carpeta donde se guardan las descargas"></span>
+        <button id="downloads-choose" title="Elegir otra carpeta de descargas">Carpeta</button>
+        <button id="downloads-clear" title="Quitar del historial las descargas terminadas">Limpiar</button>
+      </div>
+      <div id="downloads-list" class="downloads-list" role="listbox" aria-label="Descargas"></div>
+      <div class="downloads-foot">
+        <span id="downloads-info"></span>
+        <button id="downloads-retry" title="Reintentar la descarga seleccionada">Reintentar</button>
+        <button id="downloads-pause" title="Pausar o reanudar la descarga seleccionada">Pausar</button>
+        <button id="downloads-cancel" title="Cancelar la descarga seleccionada">Cancelar</button>
+        <button id="downloads-show" title="Mostrar el archivo en su carpeta">Ver</button>
+        <button id="downloads-open" title="Abrir el archivo descargado">Abrir</button>
+        <button id="downloads-remove" title="Quitar del historial">×</button>
       </div>
     </div>
   </div>

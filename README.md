@@ -6,7 +6,7 @@ Para continuar en otra sesión, consultar `ESTADO_SESION.txt`.
 
 ## Estado
 
-Fases 0 a 5 completadas: contrato, esqueleto, pelado, clasificación, bloqueo local e instalador firmado de `.clove`. Además: Trenza (exportación cifrada), permisos `read:dom` con bridge por cápsula, restauración de pestañas y editor de reglas.
+Fases 0 a 5 completadas: contrato, esqueleto, pelado, clasificación, bloqueo local e instalador firmado de `.clove`. Además: Trenza (exportación cifrada), permisos `read:dom` con bridge por cápsula, restauración de pestañas, editor de reglas, explorador de archivos y gestor de descargas.
 
 La persistencia usa JSON en `userData`. No se usa SQLite porque el navegador no tiene cuentas ni logins: no hay sesiones de usuario que gestionar.
 
@@ -34,9 +34,17 @@ node node_modules\electron\cli.js test\nav-check.js
 node node_modules\electron\cli.js test\startup-check.js
 node node_modules\electron\cli.js test\capsule-check.js
 node node_modules\electron\cli.js test\overlay-check.js
+node node_modules\electron\cli.js test\rules-check.js
+node node_modules\electron\cli.js test\download-check.js
 ```
 
 Versión fijada: Electron 45.5.0.
+
+## Menú superior
+
+Las acciones que no son navegación básica están agrupadas en el botón **Menú** de la barra superior: instalar paquetes `.clove`, añadir claves, reglas de clasificación, **añadir la página actual a un diente**, explorador de archivos, descargas y exportar/importar Trenzas. El menú se despliega sobre la página y mantiene la barra despejada; `Ctrl+J` sigue abriendo directamente el panel de descargas.
+
+La barra de dirección sigue la URL de la pestaña activa y se actualiza al navegar, retroceder, avanzar o cambiar de pestaña. Mientras escribes se respeta lo que hay en la casilla; `Esc` restaura la URL real y `Enter` navega y devuelve el control a la página.
 
 ## Compilación (Windows y Linux)
 
@@ -69,8 +77,8 @@ npm run pack -- examples/lectura-limpia lectura-limpia.clove keys/dev-private.pe
 
 En Garlic:
 
-1. Pulsa **Clave** y selecciona `keys/dev-public.pem`.
-2. Pulsa **Instalar** y selecciona `manifiesto.clove` o `lectura-limpia.clove`.
+1. En **Menú**, elige **Añadir clave de firma** y selecciona `keys/dev-public.pem`.
+2. En **Menú**, elige **Instalar paquete .clove** y selecciona `manifiesto.clove` o `lectura-limpia.clove`.
 3. Revisa los permisos y confirma.
 4. Abre `clove://manifiesto/` en la barra de dirección.
 
@@ -83,9 +91,9 @@ Los permisos conocidos son `network`, `peel:structure`, `read:dom` y `classify`.
 Trenza exporta un diente (pestañas, política, reglas y overrides) a un archivo `.trenza` cifrado con scrypt + AES-256-GCM. No usa red ni guarda la contraseña.
 
 1. Selecciona el diente activo.
-2. Pulsa **Exportar** y escribe una contraseña de al menos 8 caracteres.
+2. En **Menú**, elige **Exportar diente** y escribe una contraseña de al menos 8 caracteres.
 3. Guarda el archivo `.trenza`.
-4. En otro equipo, pulsa **Importar**, selecciona el archivo y escribe la contraseña.
+4. En otro equipo, elige **Importar Trenza** en **Menú**, selecciona el archivo y escribe la contraseña.
 
 La importación fusiona los datos con el estado actual: no duplica pestañas por URL ni reglas por dominio. Una contraseña incorrecta o un archivo modificado se rechazan por la autenticación GCM.
 
@@ -111,13 +119,19 @@ volver al 0.
 
 ## Reglas y restauración
 
-El botón **Reglas** abre el editor de reglas de clasificación y de overrides por dominio. Las reglas creadas allí se guardan como reglas de usuario y tienen prioridad sobre las predeterminadas; **Restablecer** las borra junto con los overrides.
+La opción **Reglas de clasificación** del menú **Menú** abre el editor de reglas y de overrides por dominio. Las reglas creadas allí se guardan como reglas de usuario y tienen prioridad sobre las predeterminadas. Cada regla, predeterminada o personalizada, se puede editar con `✎` o eliminar con `×`; **Restablecer** recupera las reglas predeterminadas y borra las de usuario junto con los overrides.
 
-Al arrancar se recrean las pestañas guardadas en cada diente y se restaura la pestaña activa. Los identificadores se regeneran para no colisionar con la sesión anterior.
+En **Dientes personalizados** se listan los dientes creados desde este panel. El botón `×` elimina uno de ellos: cierra sus pestañas y borra las reglas y overrides que apuntaban a ese diente. Los dientes del sistema no se pueden eliminar.
+
+Al arrancar se recuperan las pestañas guardadas en cada diente y se restaura la pestaña activa. Solo la pestaña visible mantiene un proceso de página: las demás quedan dormidas y se recargan al activarlas, conservando su dirección, título y nivel de pelado. Los identificadores se regeneran para no colisionar con la sesión anterior.
+
+## Panel de pestañas
+
+El rail izquierdo con los dientes y las pestañas se puede retraer con el botón `⟨` de la barra superior, la flecha `⟩` del borde o `Ctrl+B`. Al retraerlo queda una tira estrecha, las vistas de página ocupan el espacio liberado y el estado se conserva al reiniciar.
 
 ## Explorador de archivos
 
-El botón **Archivos** abre un panel lateral para recorrer el equipo y abrir archivos en pestañas:
+La opción **Explorador de archivos** del menú **Menú** abre un panel lateral para recorrer el equipo y abrir archivos en pestañas:
 
 - **Raíz:** unidades de Windows (`C:\`, `D:\`…) o `/` en Linux, más un acceso directo a la carpeta de inicio. El selector de la barra salta entre raíces.
 - **Navegación:** clic en una carpeta para entrar, botón `↑` para subir, `←`/`→` para recorrer el historial del panel y `Esc` para cerrarlo.
@@ -129,13 +143,21 @@ Al abrir el panel se reduce el ancho de las vistas de pestaña, porque Electron 
 
 Toda la lógica está en `src/main/files.js`; la interfaz usa los métodos `garlic.fsPanel()`, `garlic.fsRoots()`, `garlic.fsList()` y `garlic.fsOpen()` del bridge.
 
+## Descargas
+
+La opción **Descargas** del menú **Menú** abre un panel lateral con el historial de archivos descargados. `Ctrl+J` abre y cierra el mismo panel. Las descargas se guardan en la carpeta de descargas del sistema o en la carpeta elegida con **Carpeta**; si ya existe un archivo con el mismo nombre, Garlic añade `(1)`, `(2)`, etc., sin sobrescribirlo.
+
+Cada entrada muestra nombre, estado, tamaño recibido y barra de progreso. Según el estado permiten **Pausar/Reanudar**, **Cancelar**, **Reintentar**, **Abrir**, **Ver** en la carpeta o **Quitar del historial**. **Limpiar** solo retira las descargas terminadas; nunca borra archivos del disco.
+
+El historial se guarda en `state.json` (máximo 100 entradas) y se captura en todas las sesiones del navegador, incluidas las cápsulas y los dientes personalizados. La lógica vive en `src/main/downloads.js`; la interfaz usa los métodos `garlic.downloadsPanel()`, `garlic.downloadsChooseDir()`, `garlic.downloadsOpen()` y sus compañeros del bridge.
+
 ## Estructura
 
 ```
-src/main/      estado, clasificación, bloqueo, pestañas, paquetes, permisos, Trenza, archivos
+src/main/      estado, clasificación, bloqueo, pestañas, paquetes, permisos, Trenza, archivos, descargas
 src/shared/    lector y escritor ZIP sin dependencias
 src/preload/   bridges seguro de la interfaz y de cápsulas
-src/ui/        interfaz mínima (barra, rail, revisión, reglas, explorador)
+src/ui/        interfaz mínima (barra, rail, revisión, reglas, explorador, descargas)
 scripts/       generación de claves y empaquetado firmado
 tools/creador/ editor visual de páginas .clove y firmador (standalone)
 examples/      paquetes de ejemplo
@@ -167,6 +189,8 @@ test/          comprobaciones automáticas y comprobación de arranque
 | `Ctrl+Shift+O` | Retroceder una capa de pelado |
 | `Ctrl+T` | Nueva pestaña |
 | `Ctrl+L` | Enfocar la barra de dirección |
+| `Ctrl+J` | Abrir/cerrar el panel de descargas |
+| `Ctrl+B` | Retraer/mostrar el panel de pestañas |
 
 ## Fuera de alcance
 

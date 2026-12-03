@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { app, BrowserWindow, dialog, ipcMain, protocol, session } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session } = require('electron');
 const trenza = require('./trenza');
 const { allows } = require('./permissions');
 const { cleanDomain, cleanClove, cleanCloveName, createCloveId, validCloveIds } = require('./validation');
@@ -13,8 +13,8 @@ const { classify, hostOf } = require('./classification');
 const { setupBlocking } = require('./blocking');
 const { createPackageManager } = require('./packages');
 const files = require('./files');
+const { DownloadManager } = require('./downloads');
 const BrowserManager = require('./browser');
-const { DEFAULT_RULES } = require('./config');
 const peel = require('./peel');
 
 const UI_PATH = path.join(__dirname, '..', 'ui', 'index.html');
@@ -22,6 +22,7 @@ const PRELOAD_PATH = path.join(__dirname, '..', 'preload', 'ui.js');
 const CAPSULE_PRELOAD_PATH = path.join(__dirname, '..', 'preload', 'capsule.js');
 const PAGE_PRELOAD_PATH = path.join(__dirname, '..', 'preload', 'page.js');
 const RAIL_WIDTH = 176;
+const RAIL_COLLAPSED_WIDTH = 30;
 const TOP_HEIGHT = 48;
 const STATUS_HEIGHT = 28;
 const FILES_PANEL_WIDTH = 430;
@@ -30,29 +31,37 @@ let win = null;
 // Paneles que se dibujan sobre el área de las pestañas. Las vistas nativas
 // (WebContentsView) se pintan encima del DOM, hay que apartarlas mientras haya
 // un panel abierto o el diálogo queda detrás de la página.
-const overlays = { files: false, rules: false, review: false };
+const overlays = { files: false, downloads: false, rules: false, review: false };
 let manager = null;
 let state = null;
 let packages = null;
+let downloads = null;
+let appMenu = null;
 const pendingReviews = new Map();
 let reviewCounter = 0;
 
+function railWidth() {
+  return state && state.railCollapsed ? RAIL_COLLAPSED_WIDTH : RAIL_WIDTH;
+}
+
 function geometry() {
   const bounds = win ? win.getBounds() : { width: 1280, height: 800 };
+  const rail = railWidth();
 
   // Los diálogos centrados tapan el área de pestañas: la vista se reduce a un
   // píxel mientras están abiertos y vuelve a su tamaño al cerrarlos.
   if (overlays.rules || overlays.review) {
-    return { x: RAIL_WIDTH, y: TOP_HEIGHT, width: 1, height: 1 };
+    return { x: rail, y: TOP_HEIGHT, width: 1, height: 1 };
   }
 
   // El explorador de archivos ocupa el lateral derecho; basta con estrechar
   // la vista para que no quede encima del panel.
-  const panelWidth = overlays.files ? Math.min(FILES_PANEL_WIDTH, Math.round(bounds.width * 0.48)) : 0;
+  const panelOpen = overlays.files || overlays.downloads;
+  const panelWidth = panelOpen ? Math.min(FILES_PANEL_WIDTH, Math.round(bounds.width * 0.48)) : 0;
   return {
-    x: RAIL_WIDTH,
+    x: rail,
     y: TOP_HEIGHT,
-    width: Math.max(1, bounds.width - RAIL_WIDTH - panelWidth),
+    width: Math.max(1, bounds.width - rail - panelWidth),
     height: Math.max(1, bounds.height - TOP_HEIGHT - STATUS_HEIGHT)
   };
 }
@@ -83,6 +92,9 @@ function snapshot() {
   const active = manager ? manager.activeEntry() : null;
   return {
     activeClove: state.activeClove,
+    activeTab: active ? active.tab.id : null,
+    activeUrl: active ? active.tab.url : '',
+    railCollapsed: Boolean(state.railCollapsed),
     cloves,
     tabs,
     classification: active ? classify(active.tab.url, state) : null,
@@ -90,6 +102,8 @@ function snapshot() {
     rules: (state.rules || []).map((rule) => ({ ...rule })),
     userRules: (state.userRules || []).map((rule) => ({ ...rule })),
     overrides: { ...state.overrides },
+    downloads: (state.downloads || []).map((item) => ({ ...item })),
+    downloadDir: downloads ? downloads.root() : (state.downloadDir || ''),
     status: state.status,
     peelLevel: active ? active.tab.peelLevel : 0,
     peelInfo: peel.describe(active ? active.tab.peelLevel : 0),
@@ -109,16 +123,81 @@ function pushState() {
   if (win && !win.isDestroyed()) win.webContents.send('state:update', snapshot());
 }
 
+function sendMenuAction(action) {
+  if (!win || win.isDestroyed()) return;
+  win.webContents.send('menu:action', action);
+}
+
+function appMenuTemplate() {
+  const activeDownloads = (state.downloads || []).filter((item) => (
+    item && (item.status === 'downloading' || item.status === 'paused')
+  )).length;
+
+  return [
+    { label: 'Instalar paquete .clove…', click: () => sendMenuAction('install') },
+    { label: 'Añadir clave de firma…', click: () => sendMenuAction('key') },
+    { type: 'separator' },
+    { label: 'Reglas de clasificación…', click: () => sendMenuAction('rules') },
+    {
+      label: 'Añadir página actual a…',
+      submenu: state.cloves.map((clove) => ({
+        label: clove.name,
+        click: () => addActivePageToClove(clove.id)
+      }))
+    },
+    { label: 'Explorador de archivos…', click: () => sendMenuAction('files') },
+    {
+      label: activeDownloads ? `Descargas (${activeDownloads})…` : 'Descargas…',
+      click: () => sendMenuAction('downloads')
+    },
+    { type: 'separator' },
+    { label: 'Exportar diente…', click: () => sendMenuAction('export') },
+    { label: 'Importar Trenza…', click: () => sendMenuAction('import') }
+  ];
+}
+
 function activateClove(cloveId) {
   if (!state.cloves.some((clove) => clove.id === cloveId)) return;
   state.activeClove = cloveId;
 
   const tabId = state.activeTab[cloveId];
   if (tabId && manager.views.has(tabId)) manager.activateTab(tabId);
-  else manager.detachActive();
+  else manager.detachActive(true);
 
   stateStore.saveState();
   pushState();
+}
+
+function addActivePageToClove(cloveId) {
+  if (!manager) return false;
+  const clove = state.cloves.find((item) => item.id === cloveId);
+  if (!clove) {
+    state.status = 'diente no válido';
+    stateStore.saveState();
+    pushState();
+    return false;
+  }
+
+  const active = manager.activeEntry();
+  if (!active) {
+    state.status = 'no hay página activa';
+    stateStore.saveState();
+    pushState();
+    return false;
+  }
+
+  if (active.tab.cloveId === cloveId) {
+    state.status = `la página ya está en ${clove.name}`;
+    stateStore.saveState();
+    pushState();
+    return true;
+  }
+
+  manager.moveTabToClove(active.tab.id, cloveId, active.tab.url);
+  state.status = `página añadida a ${clove.name}`;
+  stateStore.saveState();
+  pushState();
+  return true;
 }
 
 function cloveRequest(request, callback) {
@@ -154,9 +233,17 @@ function registerCloveProtocol() {
 }
 
 function syncPackageRules() {
-  const userRules = (state.userRules || []).map((rule) => ({ ...rule, source: 'user' }));
-  const rules = [...userRules, ...DEFAULT_RULES.map((rule) => ({ ...rule, source: 'default' }))];
-  for (const rule of packages.rules()) rules.push(rule);
+  const cloveIds = new Set(state.cloves.map((clove) => clove.id));
+  const rules = [];
+  for (const rule of state.userRules || []) {
+    if (rule && cloveIds.has(rule.clove)) rules.push({ ...rule, source: 'user' });
+  }
+  for (const rule of state.defaultRules || []) {
+    if (rule && cloveIds.has(rule.clove)) rules.push({ ...rule, source: 'default' });
+  }
+  for (const rule of packages.rules()) {
+    if (rule && cloveIds.has(rule.clove)) rules.push(rule);
+  }
   state.rules = rules;
   stateStore.saveState();
 }
@@ -190,7 +277,7 @@ function describePackage(inspection) {
 }
 
 function handleInput(event, input) {
-  if (!input.control) return;
+  if (!input.control && !input.meta) return;
 
   const digit = /^Digit([1-4])$/.exec(input.code || '') || /^[1-4]$/.exec(input.key || '');
   if (digit) {
@@ -246,6 +333,14 @@ function handleInput(event, input) {
     state.status = 'nueva pestaña';
     stateStore.saveState();
     pushState();
+    return;
+  }
+
+  if ((input.control || input.meta) && (key === 'j' || key === 'b')) {
+    event.preventDefault();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send(key === 'j' ? 'downloads:toggle' : 'rail:toggle');
+    }
   }
 }
 
@@ -276,9 +371,26 @@ function createWindow() {
   manager.capsulePreload = CAPSULE_PRELOAD_PATH;
   manager.pagePreload = PAGE_PRELOAD_PATH;
   manager.cloveProtocolHandler = cloveRequest;
+
+  downloads = new DownloadManager({
+    state,
+    save: stateStore.saveState,
+    notify: pushState,
+    getWindow: () => win,
+    cloveForWebContents: (webContentsId) => {
+      const entry = manager.entryForWebContents(webContentsId);
+      return entry ? entry.tab.cloveId : state.activeClove;
+    }
+  });
+  manager.downloadSessionHook = (targetSession) => downloads.setupSession(targetSession);
+  downloads.setupSession(session.defaultSession);
+  for (const clove of state.cloves) {
+    downloads.setupSession(session.fromPartition(`persist:clove-${clove.id}`));
+  }
   manager.setGeometry(geometry());
 
-  // Restauración: recrea las vistas guardadas y conserva la pestaña activa.
+  // Restauración: recupera los metadatos de todas las pestañas, pero solo
+  // crea el renderizador de la pestaña activa. Las demás quedan dormidas.
   const restorePlan = {};
   for (const clove of state.cloves) {
     restorePlan[clove.id] = {
@@ -379,6 +491,8 @@ function registerIpc() {
     pushState();
   });
 
+  ipcMain.handle('page:addToClove', (_event, cloveId) => addActivePageToClove(cloveId));
+
   ipcMain.handle('nav:to', (_event, url) => {
     const active = manager.activeEntry();
     if (!active) {
@@ -421,6 +535,25 @@ function registerIpc() {
 
   ipcMain.handle('ui:overlay', (_event, name, open) => setOverlay(name, open));
 
+  ipcMain.handle('menu:open', (_event, anchor) => {
+    if (!win || win.isDestroyed() || !Menu) return false;
+    const bounds = typeof win.getContentBounds === 'function' ? win.getContentBounds() : win.getBounds();
+    const x = bounds.x + Math.max(0, Math.round(Number(anchor && anchor.x) || 0));
+    const y = bounds.y + Math.max(0, Math.round(Number(anchor && anchor.y) || 0));
+    appMenu = Menu.buildFromTemplate(appMenuTemplate());
+    appMenu.popup({ window: win, x, y });
+    return true;
+  });
+
+  ipcMain.handle('rail:toggle', () => {
+    state.railCollapsed = !state.railCollapsed;
+    state.status = state.railCollapsed ? 'panel de pestañas oculto' : 'panel de pestañas visible';
+    if (manager) manager.setGeometry(geometry());
+    stateStore.saveState();
+    pushState();
+    return state.railCollapsed;
+  });
+
   ipcMain.handle('fs:panel', (_event, open) => setOverlay('files', open));
 
   ipcMain.handle('fs:roots', () => files.roots());
@@ -452,6 +585,48 @@ function registerIpc() {
     } catch (error) {
       return { ok: false, error: error.message };
     }
+  });
+
+  ipcMain.handle('downloads:panel', (_event, open) => setOverlay('downloads', open));
+
+  ipcMain.handle('downloads:chooseDir', async () => {
+    if (!downloads) return false;
+    return downloads.chooseDir();
+  });
+
+  ipcMain.handle('downloads:open', async (_event, id) => {
+    if (!downloads) return false;
+    return downloads.open(id);
+  });
+
+  ipcMain.handle('downloads:show', (_event, id) => {
+    if (!downloads) return false;
+    return downloads.show(id);
+  });
+
+  ipcMain.handle('downloads:cancel', (_event, id) => {
+    if (!downloads) return false;
+    return downloads.cancel(id);
+  });
+
+  ipcMain.handle('downloads:togglePause', (_event, id) => {
+    if (!downloads) return false;
+    return downloads.togglePause(id);
+  });
+
+  ipcMain.handle('downloads:retry', (_event, id) => {
+    if (!downloads) return false;
+    return downloads.retry(id);
+  });
+
+  ipcMain.handle('downloads:remove', (_event, id) => {
+    if (!downloads) return false;
+    return downloads.remove(id);
+  });
+
+  ipcMain.handle('downloads:clear', () => {
+    if (!downloads) return 0;
+    return downloads.clearFinished();
   });
 
   ipcMain.handle('peel:set', (_event, level) => {
@@ -514,7 +689,12 @@ function registerIpc() {
     try {
       const clean = cleanDomain(domain);
       const clove = cleanClove(cloveId, state);
-      const rule = (state.userRules || []).find((item) => item.id === id);
+      let rule = (state.userRules || []).find((item) => item.id === id);
+      let source = 'user';
+      if (!rule) {
+        rule = (state.defaultRules || []).find((item) => item.id === id);
+        source = 'default';
+      }
       if (!rule) throw new Error('regla no encontrada');
       rule.domain = clean;
       rule.clove = clove;
@@ -528,9 +708,10 @@ function registerIpc() {
           moved = true;
         }
       }
+      const label = source === 'default' ? 'regla predeterminada' : 'regla';
       state.status = moved
-        ? `regla actualizada: ${clean} → ${clove} · pestaña movida`
-        : `regla actualizada: ${clean} → ${clove}`;
+        ? `${label} actualizada: ${clean} → ${clove} · pestaña movida`
+        : `${label} actualizada: ${clean} → ${clove}`;
     } catch (error) {
       state.status = `regla no actualizada: ${error.message}`;
     }
@@ -539,15 +720,22 @@ function registerIpc() {
   });
 
   ipcMain.handle('rules:remove', (_event, id) => {
-    state.userRules = (state.userRules || []).filter((rule) => rule.id !== id);
+    const userRules = state.userRules || [];
+    const defaultRules = state.defaultRules || [];
+    const nextUser = userRules.filter((rule) => rule.id !== id);
+    const nextDefault = defaultRules.filter((rule) => rule.id !== id);
+    const removed = nextUser.length !== userRules.length || nextDefault.length !== defaultRules.length;
+    state.userRules = nextUser;
+    state.defaultRules = nextDefault;
     syncPackageRules();
-    state.status = 'regla eliminada';
+    state.status = removed ? 'regla eliminada' : 'regla no encontrada';
     stateStore.saveState();
     pushState();
   });
 
   ipcMain.handle('rules:reset', () => {
     state.userRules = [];
+    state.defaultRules = stateStore.baseDefaultRules();
     state.overrides = {};
     syncPackageRules();
     state.status = 'reglas restablecidas';
@@ -582,6 +770,49 @@ function registerIpc() {
       return { ok: true, id };
     } catch (error) {
       state.status = `no se pudo crear diente: ${error.message}`;
+      stateStore.saveState();
+      pushState();
+      return { ok: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle('clove:remove', (_event, id) => {
+    try {
+      const clove = state.cloves.find((item) => item.id === id);
+      if (!clove) throw new Error('diente no encontrado');
+      if (clove.builtIn) throw new Error('los dientes del sistema no se pueden eliminar');
+
+      const wasActive = state.activeClove === clove.id;
+      manager.closeCloveTabs(clove.id);
+      state.cloves = state.cloves.filter((item) => item.id !== clove.id);
+      delete state.tabs[clove.id];
+      delete state.activeTab[clove.id];
+      delete state.blocked[clove.id];
+      state.userRules = (state.userRules || []).filter((rule) => rule.clove !== clove.id);
+      state.defaultRules = (state.defaultRules || []).filter((rule) => rule.clove !== clove.id);
+      for (const [domain, target] of Object.entries(state.overrides || {})) {
+        if (target === clove.id) delete state.overrides[domain];
+      }
+
+      if (wasActive || !manager.activeEntry()) {
+        state.activeClove = state.cloves[0].id;
+        const fallbackId = state.activeClove;
+        let tabId = state.activeTab[fallbackId];
+        if (!tabId || !manager.views.has(tabId)) {
+          const tab = manager.createTab(fallbackId, null, { activate: false });
+          tabId = tab.id;
+          state.activeTab[fallbackId] = tabId;
+        }
+        manager.activateTab(tabId);
+      }
+
+      syncPackageRules();
+      state.status = `diente eliminado: ${clove.name}`;
+      stateStore.saveState();
+      pushState();
+      return { ok: true };
+    } catch (error) {
+      state.status = `no se pudo borrar diente: ${error.message}`;
       stateStore.saveState();
       pushState();
       return { ok: false, error: error.message };

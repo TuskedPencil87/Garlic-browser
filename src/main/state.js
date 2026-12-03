@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { app } = require('electron');
 const { CLOVES, DEFAULT_RULES } = require('./config');
+const { MAX_RECORDS, normalizeDownload } = require('./downloads');
 
 let cached = null;
 
@@ -18,6 +19,14 @@ function baseCloves() {
     order: clove.order,
     builtIn: true,
     policy: { ...clove.policy }
+  }));
+}
+
+function baseDefaultRules() {
+  return DEFAULT_RULES.map((rule, index) => ({
+    id: `d${index + 1}`,
+    domain: rule.domain,
+    clove: rule.clove
   }));
 }
 
@@ -38,11 +47,15 @@ function defaults() {
     activeClove: 'lectura',
     cloves,
     rules: DEFAULT_RULES.map((rule) => ({ ...rule })),
+    defaultRules: baseDefaultRules(),
     userRules: [],
     overrides: {},
     tabs,
     activeTab,
     blocked,
+    railCollapsed: false,
+    downloadDir: '',
+    downloads: [],
     status: ''
   };
 }
@@ -97,6 +110,20 @@ function mergeDefaults(base, raw) {
 
   const cloveIds = new Set(merged.cloves.map((clove) => clove.id));
   merged.activeClove = cloveIds.has(raw.activeClove) ? raw.activeClove : merged.cloves[0].id;
+  const savedDefaults = Array.isArray(raw.defaultRules) ? raw.defaultRules : null;
+  if (savedDefaults) {
+    const seen = new Set();
+    merged.defaultRules = [];
+    for (const [index, rule] of savedDefaults.entries()) {
+      if (!rule || typeof rule.domain !== 'string' || !cloveIds.has(rule.clove)) continue;
+      let id = typeof rule.id === 'string' && rule.id.trim() ? rule.id.trim() : `d${index + 1}`;
+      while (seen.has(id)) id = `${id}-${index + 1}`;
+      seen.add(id);
+      merged.defaultRules.push({ id, domain: rule.domain, clove: rule.clove });
+    }
+  } else {
+    merged.defaultRules = baseDefaultRules().filter((rule) => cloveIds.has(rule.clove));
+  }
   merged.rules = Array.isArray(raw.rules) ? raw.rules.filter((rule) => rule && cloveIds.has(rule.clove)) : base.rules;
   merged.userRules = Array.isArray(raw.userRules)
     ? raw.userRules.filter((rule) => rule && typeof rule.domain === 'string' && cloveIds.has(rule.clove))
@@ -107,6 +134,13 @@ function mergeDefaults(base, raw) {
       if (cloveIds.has(cloveId)) merged.overrides[domain] = cloveId;
     }
   }
+  merged.railCollapsed = raw.railCollapsed === true;
+  merged.downloadDir = typeof raw.downloadDir === 'string' && path.isAbsolute(raw.downloadDir.trim())
+    ? raw.downloadDir.trim()
+    : '';
+  merged.downloads = Array.isArray(raw.downloads)
+    ? raw.downloads.map(normalizeDownload).filter(Boolean).slice(0, MAX_RECORDS)
+    : [];
   merged.status = typeof raw.status === 'string' ? raw.status : '';
   merged.version = 2;
   return merged;
@@ -133,4 +167,4 @@ function replaceState(next) {
   cached = next;
 }
 
-module.exports = { loadState, saveState, replaceState, statePath };
+module.exports = { loadState, saveState, replaceState, statePath, baseDefaultRules };

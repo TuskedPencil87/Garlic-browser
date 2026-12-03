@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 let current = null;
 let activeReview = null;
 let editingRuleId = null;
+let addressDisplayed = '';
 
 // Estado del explorador de archivos (historial local al panel).
 let fsHistory = [];
@@ -14,6 +15,7 @@ let fsRootsLoaded = false;
 let fsRootList = [];
 let fsMessage = '';
 let fsMessageError = false;
+let selectedDownloadId = null;
 
 function openReview(review) {
   activeReview = review;
@@ -42,18 +44,17 @@ function closeReview(accepted) {
   garlic.resolveReview(token, accepted, passphrase);
 }
 
-function activeTab() {
-  if (!current) return null;
-  for (const clove of current.cloves) {
-    const tab = (current.tabs[clove.id] || []).find((item) => item.active);
-    if (tab) return tab;
-  }
-  return null;
+function currentAddress() {
+  const url = current && current.activeUrl ? current.activeUrl : '';
+  return /newtab\.html$/i.test(url) ? '' : url;
 }
 
-function makeRow(text, actions) {
+function makeRow(text, actions, dataset = null) {
   const row = document.createElement('div');
   row.className = 'list-row';
+  if (dataset) {
+    for (const [key, value] of Object.entries(dataset)) row.dataset[key] = value;
+  }
   const label = document.createElement('span');
   label.textContent = text;
   row.appendChild(label);
@@ -68,6 +69,26 @@ function makeAction(label, title, handler) {
   button.title = title;
   button.addEventListener('click', handler);
   return button;
+}
+
+function resetRuleForm() {
+  editingRuleId = null;
+  $('rule-domain').value = '';
+  $('rule-form').querySelector('button[type="submit"]').textContent = 'Añadir';
+}
+
+function cloveName(id) {
+  const clove = current && current.cloves.find((item) => item.id === id);
+  return clove ? clove.name : id;
+}
+
+function deleteClove(clove) {
+  const tabs = Number(clove.tabCount) || 0;
+  const detail = tabs === 1 ? '1 pestaña' : `${tabs} pestañas`;
+  if (!window.confirm(`¿Eliminar el diente "${clove.name}"? Se cerrarán ${detail} y se borrarán sus reglas y overrides.`)) {
+    return;
+  }
+  garlic.removeClove(clove.id);
 }
 
 function renderPanel() {
@@ -88,7 +109,7 @@ function renderPanel() {
   rules.replaceChildren();
   for (const rule of current.rules || []) {
     const actions = [];
-    if (rule.source === 'user') {
+    if (rule.id && (rule.source === 'user' || rule.source === 'default')) {
       actions.push(makeAction('✎', 'Editar regla', () => {
         editingRuleId = rule.id;
         $('rule-domain').value = rule.domain;
@@ -96,21 +117,50 @@ function renderPanel() {
         $('rule-form').querySelector('button[type="submit"]').textContent = 'Guardar';
         $('rule-domain').focus();
       }));
-      actions.push(makeAction('×', 'Eliminar regla', () => garlic.removeRule(rule.id)));
+      actions.push(makeAction('×', 'Eliminar regla', () => {
+        if (editingRuleId === rule.id) resetRuleForm();
+        garlic.removeRule(rule.id);
+      }));
     }
-    rules.appendChild(makeRow(`${rule.domain} → ${rule.clove} (${rule.source || 'regla'})`, actions));
+    const source = rule.source === 'user'
+      ? 'personalizada'
+      : rule.source === 'default' ? 'predeterminada' : `paquete: ${rule.source || '?'}`;
+    rules.appendChild(makeRow(
+      `${rule.domain} → ${cloveName(rule.clove)} (${source})`,
+      actions,
+      { ruleId: rule.id || '', source: rule.source || 'rule' }
+    ));
   }
 
   const overrides = $('overrides-list');
   overrides.replaceChildren();
   for (const [domain, cloveId] of Object.entries(current.overrides || {})) {
-    overrides.appendChild(makeRow(`${domain} → ${cloveId}`, [
+    overrides.appendChild(makeRow(`${domain} → ${cloveName(cloveId)}`, [
       makeAction('×', 'Eliminar override', () => garlic.removeOverride(domain))
-    ]));
+    ], { override: domain }));
+  }
+
+  const cloves = $('cloves-list');
+  cloves.replaceChildren();
+  const customCloves = current.cloves.filter((clove) => !clove.builtIn);
+  if (!customCloves.length) {
+    const empty = document.createElement('div');
+    empty.className = 'list-empty';
+    empty.textContent = 'Sin dientes personalizados.';
+    cloves.appendChild(empty);
+  }
+  for (const clove of customCloves) {
+    cloves.appendChild(makeRow(
+      `${clove.name} · ${clove.tabCount} ${clove.tabCount === 1 ? 'pestaña' : 'pestañas'}`,
+      [makeAction('×', 'Eliminar diente', () => deleteClove(clove))],
+      { cloveId: clove.id }
+    ));
   }
 }
 
 async function openPanel() {
+  if (filesPanelOpen()) closeFilesPanel();
+  if (downloadsPanelOpen()) closeDownloadsPanel();
   await garlic.overlay('rules', true);
   $('panel').classList.remove('hidden');
   renderPanel();
@@ -118,9 +168,7 @@ async function openPanel() {
 
 async function closePanel() {
   $('panel').classList.add('hidden');
-  editingRuleId = null;
-  $('rule-domain').value = '';
-  $('rule-form').querySelector('button[type="submit"]').textContent = 'Añadir';
+  resetRuleForm();
   await garlic.overlay('rules', false);
 }
 
@@ -279,9 +327,10 @@ async function loadFilesRoots() {
 }
 
 async function openFilesPanel() {
+  if (downloadsPanelOpen()) closeDownloadsPanel();
+  if (!$('panel').classList.contains('hidden')) await closePanel();
   await garlic.fsPanel(true);
   $('files-panel').classList.remove('hidden');
-  $('files').classList.add('active');
   if (!fsHistory.length) {
     await loadFilesRoots();
     const start = fsRootList.find((root) => root.kind === 'home') || fsRootList[0];
@@ -294,15 +343,10 @@ async function openFilesPanel() {
 function closeFilesPanel() {
   if (!filesPanelOpen()) return;
   $('files-panel').classList.add('hidden');
-  $('files').classList.remove('active');
   garlic.fsPanel(false);
 }
 
 function bindFiles() {
-  $('files').addEventListener('click', () => {
-    if (filesPanelOpen()) closeFilesPanel();
-    else openFilesPanel();
-  });
   $('files-close').addEventListener('click', closeFilesPanel);
   $('files-up').addEventListener('click', () => {
     if (fsCurrent && fsCurrent.parent) filesGo(fsCurrent.parent);
@@ -328,14 +372,244 @@ function bindFiles() {
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || activeReview) return;
-    if (filesPanelOpen()) closeFilesPanel();
+    if (downloadsPanelOpen()) closeDownloadsPanel();
+    else if (filesPanelOpen()) closeFilesPanel();
     else if (!$('panel').classList.contains('hidden')) closePanel();
   });
   updateFilesNav();
 }
 
+// ---------------------------------------------------------------------------
+// Descargas
+// ---------------------------------------------------------------------------
+
+function downloadsPanelOpen() {
+  return !$('downloads-panel').classList.contains('hidden');
+}
+
+function downloadStatusLabel(status) {
+  const labels = {
+    downloading: 'Descargando',
+    paused: 'Pausada',
+    completed: 'Completada',
+    cancelled: 'Cancelada',
+    interrupted: 'Interrumpida'
+  };
+  return labels[status] || status || 'Descarga';
+}
+
+function downloadActive(status) {
+  return status === 'downloading' || status === 'paused';
+}
+
+function downloadPercent(record) {
+  const total = Number(record && record.totalBytes);
+  const received = Number(record && record.receivedBytes);
+  if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(received) || received < 0) return 0;
+  return Math.min(100, Math.max(0, Math.round((received * 100) / total)));
+}
+
+function downloadInfo(record) {
+  if (!record) return '';
+  const received = formatSize(record.receivedBytes);
+  const total = formatSize(record.totalBytes);
+  return Number(record.totalBytes) > 0 ? `${received} de ${total}` : `${received} descargados`;
+}
+
+function currentDownload() {
+  if (!current || !selectedDownloadId) return null;
+  return (current.downloads || []).find((record) => record.id === selectedDownloadId) || null;
+}
+
+function downloadAction(label, title, handler) {
+  return makeAction(label, title, (event) => {
+    event.stopPropagation();
+    handler();
+  });
+}
+
+function selectDownload(id) {
+  selectedDownloadId = id;
+  for (const row of $('downloads-list').querySelectorAll('.download-row')) {
+    row.classList.toggle('selected', row.dataset.id === id);
+  }
+  updateDownloadsNav();
+}
+
+function updateDownloadsNav() {
+  const record = currentDownload();
+  const records = current ? current.downloads || [] : [];
+  const active = Boolean(record && downloadActive(record.status));
+
+  $('downloads-retry').disabled = !record || (record.status !== 'interrupted' && record.status !== 'cancelled');
+  $('downloads-pause').disabled = !active;
+  $('downloads-pause').textContent = record && record.status === 'paused' ? 'Reanudar' : 'Pausar';
+  $('downloads-cancel').disabled = !active;
+  $('downloads-show').disabled = !record;
+  $('downloads-open').disabled = !record || record.status !== 'completed';
+  $('downloads-remove').disabled = !record;
+  $('downloads-clear').disabled = !records.some((item) => !downloadActive(item.status));
+
+  const info = $('downloads-info');
+  if (record) info.textContent = `${downloadStatusLabel(record.status)} · ${downloadInfo(record)} · ${record.file}`;
+  else info.textContent = `${records.length} descarga(s)`;
+}
+
+function renderDownloads(state) {
+  const records = state.downloads || [];
+  const activeCount = records.filter((record) => downloadActive(record.status)).length;
+  const badge = $('downloads-badge');
+  badge.textContent = activeCount ? String(activeCount) : '';
+  badge.classList.toggle('hidden', activeCount === 0);
+
+  $('downloads-dir').textContent = state.downloadDir || 'Carpeta de descargas del sistema';
+  $('downloads-dir').title = state.downloadDir || '';
+
+  if ($('downloads-panel').classList.contains('hidden')) return;
+  if (!records.some((record) => record.id === selectedDownloadId)) {
+    selectedDownloadId = records.length ? records[0].id : null;
+  }
+
+  const list = $('downloads-list');
+  list.replaceChildren();
+  if (!records.length) {
+    const note = document.createElement('div');
+    note.className = 'downloads-note';
+    note.textContent = 'Todavía no hay descargas. Los archivos que descargues aparecerán aquí.';
+    list.appendChild(note);
+    updateDownloadsNav();
+    return;
+  }
+
+  for (const record of records) {
+    const row = document.createElement('div');
+    row.className = `download-row${record.id === selectedDownloadId ? ' selected' : ''}`;
+    row.dataset.id = record.id;
+    row.tabIndex = 0;
+    row.setAttribute('role', 'option');
+    row.title = record.file;
+
+    const main = document.createElement('div');
+    main.className = 'download-main';
+
+    const name = document.createElement('span');
+    name.className = 'download-name';
+    name.textContent = record.name || pathBasename(record.file);
+
+    const meta = document.createElement('span');
+    meta.className = 'download-meta';
+    meta.textContent = `${downloadStatusLabel(record.status)} · ${downloadInfo(record)}`;
+
+    const bar = document.createElement('div');
+    bar.className = 'download-bar';
+    const fill = document.createElement('span');
+    fill.style.width = `${downloadPercent(record)}%`;
+    bar.appendChild(fill);
+
+    main.append(name, meta, bar);
+
+    const actions = document.createElement('div');
+    actions.className = 'download-actions';
+    if (record.status === 'downloading') {
+      actions.appendChild(downloadAction('⏸', 'Pausar descarga', () => garlic.downloadsTogglePause(record.id)));
+    }
+    if (record.status === 'paused') {
+      actions.appendChild(downloadAction('▶', 'Reanudar descarga', () => garlic.downloadsTogglePause(record.id)));
+    }
+    if (downloadActive(record.status)) {
+      actions.appendChild(downloadAction('■', 'Cancelar descarga', () => garlic.downloadsCancel(record.id)));
+    }
+    if (record.status === 'interrupted' || record.status === 'cancelled') {
+      actions.appendChild(downloadAction('↻', 'Reintentar descarga', () => garlic.downloadsRetry(record.id)));
+    }
+    if (record.status === 'completed') {
+      actions.appendChild(downloadAction('↗', 'Abrir archivo', () => garlic.downloadsOpen(record.id)));
+    }
+    actions.appendChild(downloadAction('×', 'Quitar del historial', () => garlic.downloadsRemove(record.id)));
+
+    row.append(main, actions);
+    row.addEventListener('click', () => selectDownload(record.id));
+    row.addEventListener('dblclick', () => {
+      if (record.status === 'completed') garlic.downloadsOpen(record.id);
+      else if (record.status === 'interrupted' || record.status === 'cancelled') garlic.downloadsRetry(record.id);
+    });
+    row.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      if (record.status === 'completed') garlic.downloadsOpen(record.id);
+      else if (record.status === 'interrupted' || record.status === 'cancelled') garlic.downloadsRetry(record.id);
+    });
+    list.appendChild(row);
+  }
+
+  updateDownloadsNav();
+}
+
+function pathBasename(file) {
+  return String(file || '').split(/[\\/]/).pop() || 'Descarga';
+}
+
+async function openDownloadsPanel() {
+  if (filesPanelOpen()) closeFilesPanel();
+  if (!$('panel').classList.contains('hidden')) await closePanel();
+  await garlic.downloadsPanel(true);
+  $('downloads-panel').classList.remove('hidden');
+  if (current) renderDownloads(current);
+}
+
+function closeDownloadsPanel() {
+  if (!downloadsPanelOpen()) return;
+  $('downloads-panel').classList.add('hidden');
+  garlic.downloadsPanel(false);
+}
+
+function bindDownloads() {
+  $('downloads-close').addEventListener('click', closeDownloadsPanel);
+  $('downloads-choose').addEventListener('click', () => garlic.downloadsChooseDir());
+  $('downloads-clear').addEventListener('click', () => garlic.downloadsClear());
+  $('downloads-retry').addEventListener('click', () => {
+    const record = currentDownload();
+    if (record) garlic.downloadsRetry(record.id);
+  });
+  $('downloads-pause').addEventListener('click', () => {
+    const record = currentDownload();
+    if (record) garlic.downloadsTogglePause(record.id);
+  });
+  $('downloads-cancel').addEventListener('click', () => {
+    const record = currentDownload();
+    if (record) garlic.downloadsCancel(record.id);
+  });
+  $('downloads-show').addEventListener('click', () => {
+    const record = currentDownload();
+    if (record) garlic.downloadsShow(record.id);
+  });
+  $('downloads-open').addEventListener('click', () => {
+    const record = currentDownload();
+    if (record) garlic.downloadsOpen(record.id);
+  });
+  $('downloads-remove').addEventListener('click', () => {
+    const record = currentDownload();
+    if (record) garlic.downloadsRemove(record.id);
+  });
+  garlic.onDownloadsToggle(() => {
+    if (activeReview) return;
+    if (downloadsPanelOpen()) closeDownloadsPanel();
+    else openDownloadsPanel();
+  });
+  updateDownloadsNav();
+}
+
 function render(state) {
   current = state;
+  const railCollapsed = Boolean(state.railCollapsed);
+  document.body.classList.toggle('rail-collapsed', railCollapsed);
+  $('rail-toggle').textContent = railCollapsed ? '⟩' : '⟨';
+  $('rail-toggle').title = railCollapsed
+    ? 'Mostrar panel de pestañas (Ctrl+B)'
+    : 'Ocultar panel de pestañas (Ctrl+B)';
+  $('rail-toggle').setAttribute('aria-label', railCollapsed ? 'Mostrar panel de pestañas' : 'Ocultar panel de pestañas');
+  $('rail-expand').classList.toggle('hidden', !railCollapsed);
+
   const rail = $('rail');
   rail.replaceChildren();
 
@@ -400,10 +674,12 @@ function render(state) {
     rail.appendChild(section);
   }
 
-  const tab = activeTab();
-  if (document.activeElement !== $('address')) {
-    const blank = tab && /newtab\.html$/i.test(tab.url);
-    $('address').value = tab && !blank ? tab.url : '';
+  const address = $('address');
+  const previousAddress = addressDisplayed;
+  const desiredAddress = currentAddress();
+  addressDisplayed = desiredAddress;
+  if (document.activeElement !== address || address.value === previousAddress) {
+    address.value = desiredAddress;
   }
 
   $('reason').textContent = state.status ||
@@ -424,28 +700,48 @@ function render(state) {
   }
 
   renderPanel();
+  renderDownloads(state);
+}
+
+function runMenuAction(action) {
+  if (action === 'install') garlic.requestInstall();
+  else if (action === 'key') garlic.requestKey();
+  else if (action === 'rules') openPanel();
+  else if (action === 'files') openFilesPanel();
+  else if (action === 'downloads') openDownloadsPanel();
+  else if (action === 'export') garlic.requestExport();
+  else if (action === 'import') garlic.requestImport();
 }
 
 function bind() {
   $('address').addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') garlic.navigate($('address').value);
+    if (event.key === 'Enter') {
+      garlic.navigate($('address').value);
+      $('address').blur();
+    } else if (event.key === 'Escape') {
+      $('address').value = addressDisplayed;
+      $('address').blur();
+    }
+  });
+  $('address').addEventListener('blur', () => {
+    $('address').value = addressDisplayed;
   });
 
   $('back').addEventListener('click', () => garlic.back());
   $('forward').addEventListener('click', () => garlic.forward());
   $('reload').addEventListener('click', () => garlic.reload());
   $('newtab').addEventListener('click', () => garlic.newTab());
-  $('install').addEventListener('click', () => garlic.requestInstall());
-  $('addkey').addEventListener('click', () => garlic.requestKey());
-  $('rules').addEventListener('click', openPanel);
+  $('rail-toggle').addEventListener('click', () => garlic.toggleRail());
+  $('rail-expand').addEventListener('click', () => garlic.toggleRail());
+  $('menu').addEventListener('click', () => {
+    const rect = $('menu').getBoundingClientRect();
+    garlic.openMenu({ x: Math.round(rect.left), y: Math.round(rect.bottom) });
+  });
   bindFiles();
-  $('export').addEventListener('click', () => garlic.requestExport());
-  $('import').addEventListener('click', () => garlic.requestImport());
+  bindDownloads();
   $('panel-close').addEventListener('click', closePanel);
   $('rules-reset').addEventListener('click', () => {
-    editingRuleId = null;
-    $('rule-domain').value = '';
-    $('rule-form').querySelector('button[type="submit"]').textContent = 'Añadir';
+    resetRuleForm();
     garlic.resetRules();
   });
 
@@ -455,9 +751,7 @@ function bind() {
     const cloveId = $('rule-clove').value;
     if (editingRuleId) garlic.updateRule(editingRuleId, domain, cloveId);
     else garlic.addRule(domain, cloveId);
-    editingRuleId = null;
-    $('rule-domain').value = '';
-    $('rule-form').querySelector('button[type="submit"]').textContent = 'Añadir';
+    resetRuleForm();
   });
 
   $('clove-form').addEventListener('submit', async (event) => {
@@ -484,6 +778,14 @@ function bind() {
 
   garlic.onState(render);
   garlic.onReview(openReview);
+  garlic.onRailToggle(() => {
+    if (activeReview) return;
+    garlic.toggleRail();
+  });
+  garlic.onMenuAction((action) => {
+    if (activeReview) return;
+    runMenuAction(action);
+  });
   garlic.getState().then(render);
 }
 
