@@ -5,6 +5,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('garlic', {
   getState: () => ipcRenderer.invoke('state:get'),
   setTheme: (theme) => ipcRenderer.invoke('theme:set', theme),
+  setLanguage: (language) => ipcRenderer.invoke('language:set', language),
+  t: (text, vars) => ipcRenderer.sendSync('i18n:t', text, vars || {}),
   openMenu: (anchor) => ipcRenderer.invoke('menu:open', anchor),
   activateClove: (id) => ipcRenderer.invoke('clove:activate', id),
   newTab: (cloveId, url) => ipcRenderer.invoke('tab:new', cloveId, url),

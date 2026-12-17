@@ -1,151 +1,149 @@
-# Creador de páginas `.clove`
+# `.clove` page creator
 
-Herramienta visual, sin dependencias, para crear páginas web y convertirlas en cápsulas firmadas de Garlic.
+A dependency-free visual tool for creating web pages and turning them into signed Garlic capsules.
 
-## Abrir
+## Open
 
-Doble clic en `index.html` (o abrirlo en el navegador). No necesita servidor ni `npm install`.
+Double-click `index.html` (or open it in your browser). It needs no server and no `npm install`.
 
-Al iniciar se ofrecen **dos modos**:
+On startup, **two modes** are offered:
 
-| Modo | Para qué sirve |
+| Mode | What it is for |
 | --- | --- |
-| **Código puro** | Editor de HTML del cuerpo, CSS y JS con numeración de líneas, autocompletado y vista previa en vivo. |
-| **Arrastrar y soltar** | Lienzo de piezas con menú **+ Añadir pieza**, propiedades, reordenación y edición de texto directa. |
+| **Pure code** | HTML editor for the body, CSS, and JS with line numbers, autocomplete, and live preview. |
+| **Drag and drop** | Canvas of pieces with a **+ Add piece** menu, properties, reordering, and direct text editing. |
 
-Puedes cambiar de modo cuando quieras con el selector de la barra superior:
-el HTML se convierte en bloques y el lienzo se convierte en HTML. La elección
-se puede recordar para la próxima sesión.
+You can switch modes at any time with the selector in the top bar:
+HTML is converted into blocks and the canvas into HTML. The choice
+can be remembered for the next session.
 
-## Modo arrastrar y soltar
+## Drag-and-drop mode
 
-1. Pulsa **+ Añadir pieza** y elige una pieza del menú. Se añade al final del
-   lienzo; después puedes arrastrarla para colocarla en la posición exacta.
-2. Haz clic en una pieza para seleccionarla. Con el botón `⚙` de su barra
-   (o con doble clic) se abren sus **Propiedades**. Los títulos, párrafos,
-   listas, citas y botones también se editan escribiendo en el lienzo.
-3. Reordena con el tirador `⠿` o con las flechas. Puedes duplicar (`⧉`) y
-   borrar (`×`). Los contenedores (sección, tarjeta, columnas, formulario)
-   aceptan piezas anidadas.
-4. También puedes soltar imágenes o vídeos del sistema: se incrustan como datos.
-5. Para escribir **CSS** y **JS** cambia al modo **Código**: allí están las
-   pestañas HTML, CSS y JS. El panel lateral derecho ya solo contiene los
-   ajustes del paquete.
-6. **Ajustes .clove** es un panel desplegable con id, versión, tipo, permisos y
-   CSS del hook `peel:structure`. Puedes plegarlo desde su cabecera o con el
-   botón **⚙ Ajustes** de la barra superior.
-7. **Vista previa** muestra el resultado; puedes alternar ancho móvil y abrirlo
-   en otra pestaña.
+1. Press **+ Add piece** and choose a piece from the menu. It is added to the end of
+   the canvas; you can then drag it to place it exactly where you want.
+2. Click a piece to select it. Its `⚙` button (or a double-click) opens its
+   **Properties**. Titles, paragraphs, lists, quotes, and buttons can also be
+   edited by typing directly on the canvas.
+3. Reorder with the `⠿` handle or the arrow buttons. You can duplicate (`⧉`) and
+   delete (`×`). Containers (section, card, columns, form) accept nested pieces.
+4. You can also drop images or videos from your system: they are embedded as data.
+5. To write **CSS** and **JS**, switch to **Code** mode: the HTML, CSS, and JS tabs
+   are there. The right sidebar now contains only the package settings.
+6. **.clove settings** is a collapsible panel with id, version, type, permissions,
+   and the `peel:structure` hook CSS. You can collapse it from its header or with
+   the **⚙ Settings** button in the top bar.
+7. **Preview** shows the result; you can toggle mobile width and open it in
+   another tab.
 
-Piezas disponibles: H1–H3, introducción, párrafo, cita, lista, lista numerada,
-bloque de código, aviso, tabla, botón, enlace, imagen, vídeo, formulario, campos,
-selector, casilla, sección, columnas (2 y 3), tarjeta, separador, espacio y
-HTML libre.
+Available pieces: H1–H3, intro, paragraph, quote, list, numbered list,
+code block, callout, table, button, link, image, video, form, fields,
+select, checkbox, section, columns (2 and 3), card, divider, spacer, and
+free HTML.
 
-Cada pieza tiene ajustes avanzados: clase CSS, id HTML, estilo inline,
-alineación y colores.
+Each piece has advanced settings: CSS class, HTML id, inline style,
+alignment, and colors.
 
-## Modo código puro
+## Pure-code mode
 
-- Pestañas **HTML**, **CSS** y **JS** con numeración de líneas y sangrado con `Tab`.
-- El editor HTML contiene el cuerpo de la página. La vista previa muestra solo
-  tu HTML, CSS y JS: no aplica el CSS base del creador, así que un `<h1>` u otro
-  elemento se ve como en un navegador sin estilos añadidos. El documento final
-  que se exporta sí incluye el CSS base para conservar el aspecto de las piezas.
-- **Autocompletado tipo VS Code** en HTML, CSS y JS:
-  - **HTML**: etiquetas, atributos, clases e ids del documento.
-  - **CSS**: propiedades, valores, variables `--…`, funciones (`calc`, `var`,
-    `rgb`…), pseudoclases (`:hover`, `:focus`…) y reglas `@media`, `@supports`…
-  - **JS**: palabras clave, objetos globales y métodos según el objeto:
-    `console.` propone `log`, `warn`…; `document.` propone `querySelector`…;
-    también `Math.`, `JSON.`, `localStorage.` y la API del DOM.
-  - También sugiere palabras del propio documento y se navega con `↑`/`↓`.
-    Se acepta con `Tab` o `Enter`; `Ctrl`+`Espacio` lo abre manualmente y `Esc`
-    lo cierra.
-- **Formatear** sanea el sangrado del HTML; **Descargar HTML** guarda solo el
-  cuerpo.
-- Si pegas un documento completo (`<!doctype html>`), sus `<style>` y
-  `<script>` se importan a las pestañas CSS y JS al volver a bloques.
+- **HTML**, **CSS**, and **JS** tabs with line numbers and `Tab` indentation.
+- The HTML editor contains the page body. The preview shows only
+  your HTML, CSS, and JS: it does not apply the creator's base CSS, so an `<h1>` or
+  any other element looks as it would in a browser with no added styles. The final
+  exported document does include the base CSS to preserve the look of the pieces.
+- **VS Code-style autocomplete** in HTML, CSS, and JS:
+  - **HTML**: tags, attributes, classes, and ids from the document.
+  - **CSS**: properties, values, `--…` variables, functions (`calc`, `var`,
+    `rgb`…), pseudo-classes (`:hover`, `:focus`…), and `@media`, `@supports` rules…
+  - **JS**: keywords, global objects, and methods based on the object:
+    `console.` suggests `log`, `warn`…; `document.` suggests `querySelector`…;
+    also `Math.`, `JSON.`, `localStorage.`, and the DOM API.
+  - It also suggests words from the document itself and is navigated with `↑`/`↓`.
+    Accept with `Tab` or `Enter`; `Ctrl`+`Space` opens it manually and `Esc`
+    closes it.
+- **Format** cleans up HTML indentation; **Download HTML** saves only the
+  body.
+- If you paste a complete document (`<!doctype html>`), its `<style>` and
+  `<script>` are imported into the CSS and JS tabs when switching back to blocks.
 
-## Atajos
+## Shortcuts
 
-| Atajo | Acción |
+| Shortcut | Action |
 | --- | --- |
-| `Ctrl`+`Z` / `Ctrl`+`Y` | Deshacer / rehacer |
-| `Ctrl`+`D` | Duplicar pieza |
-| `Supr` | Borrar pieza |
-| `Alt`+`↑` / `Alt`+`↓` | Reordenar pieza |
-| `Esc` | Deseleccionar o cerrar diálogo/autocompletado |
-| `Ctrl`+`Espacio` | Abrir el autocompletado del editor |
-| `Ctrl`+`S` | Descargar proyecto |
-| `Ctrl`+`Enter` | Actualizar vista previa |
+| `Ctrl`+`Z` / `Ctrl`+`Y` | Undo / redo |
+| `Ctrl`+`D` | Duplicate piece |
+| `Delete` | Delete piece |
+| `Alt`+`↑` / `Alt`+`↓` | Reorder piece |
+| `Esc` | Deselect or close dialog/autocomplete |
+| `Ctrl`+`Space` | Open editor autocomplete |
+| `Ctrl`+`S` | Download project |
+| `Ctrl`+`Enter` | Refresh preview |
 
-Hay deshacer/rehacer, borrador automático en `localStorage` y botón **Nuevo**
-para empezar de cero.
+There is undo/redo, an automatic draft in `localStorage`, and a **New** button
+to start from scratch.
 
-### JavaScript dentro de Garlic
+### JavaScript inside Garlic
 
-Una cápsula se abre con JavaScript desactivado *salvo* que su manifiesto
-declare `read:dom` en el diente donde se abre. Marca **Habilitar JavaScript en
-Garlic** en los ajustes para añadir ese permiso (y declara al menos un diente).
+A capsule opens with JavaScript disabled *unless* its manifest
+declares `read:dom` in the clove where it opens. Check **Enable JavaScript in
+Garlic** in the settings to add that permission (and declare at least one clove).
 
-Las imágenes y vídeos subidos se incrustan como datos, así que no necesitan
-`network`. Si usas URLs externas, añade el permiso `network` (el editor avisa).
+Uploaded images and videos are embedded as data, so they do not need
+`network`. If you use external URLs, add the `network` permission (the editor warns you).
 
-### Dientes del paquete
+### Package cloves
 
-El creador declara siempre el diente `sin-clasificar`, suficiente para probar la
-cápsula. Los proyectos antiguos que ya incluyan otros dientes los conservan al
-abrirse y al exportarse, pero esa lista ya no se edita desde la interfaz.
+The creator always declares the `sin-clasificar` clove, which is enough to test the
+capsule. Older projects that already include other cloves keep them when
+opened and exported, but that list is no longer edited from the interface.
 
-## Generar el `.clove`
+## Generate the `.clove`
 
-### Desde el navegador (recomendado)
+### From the browser (recommended)
 
-Pulsa **Generar .clove**, elige tu clave privada Ed25519 en formato PEM
-(`keys/dev-private.pem`) y confirma. La herramienta calcula los hashes, firma el
-manifiesto con WebCrypto, crea el ZIP con `zip.js` y descarga
-`<id>.clove`. Opcionalmente la clave se guarda en este navegador.
+Press **Generate .clove**, choose your Ed25519 private key in PEM format
+(`keys/dev-private.pem`), and confirm. The tool computes the hashes, signs the
+manifest with WebCrypto, creates the ZIP with `zip.js`, and downloads
+`<id>.clove`. The key can optionally be saved in this browser.
 
-Si el navegador no soporta Ed25519, aparece un error y puedes usar Node.
+If the browser does not support Ed25519, an error appears and you can use Node.
 
-### Desde Node
+### From Node
 
 ```powershell
 npm run creador -- "C:\Users\PC-2\Downloads\mi-capsula.proyecto.json"
 ```
 
-O directamente:
+Or directly:
 
 ```powershell
 node tools\creador\build-clove.js "<proyecto.json>" "<salida.clove>" "<clave-privada.pem>"
 node tools\creador\build-clove.js --help
 ```
 
-- Salida por defecto: `<id>.clove` junto al proyecto.
-- Clave por defecto: `keys/dev-private.pem` (generada con `npm run keygen`).
-- El resultado es un ZIP con `manifest.json`, `signature.sig` (Ed25519) y los
-  archivos con sus hashes SHA-256, igual que `npm run pack`.
+- Default output: `<id>.clove` next to the project.
+- Default key: `keys/dev-private.pem` (generated with `npm run keygen`).
+- The result is a ZIP with `manifest.json`, `signature.sig` (Ed25519), and the
+  files with their SHA-256 hashes, just like `npm run pack`.
 
-Para usarlo en Garlic:
+To use it in Garlic:
 
-1. Botón **Clave** → selecciona `keys/dev-public.pem`.
-2. Botón **Instalar** → selecciona el `.clove` generado.
-3. Escribe `clove://<id>/` en la barra de dirección.
+1. Button **Key** → select `keys/dev-public.pem`.
+2. Button **Install** → select the generated `.clove`.
+3. Type `clove://<id>/` in the address bar.
 
-Si la clave pública ya está añadida, no hace falta repetir el paso 1. Un
-paquete instalado con el mismo id se sustituye al reinstalarlo.
+If the public key is already added, there is no need to repeat step 1. A
+package installed with the same id is replaced when reinstalled.
 
-## Archivos
+## Files
 
-- `index.html` — interfaz, selector de modo y diálogos.
-- `styles.css` — interfaz del editor.
-- `app.js` — modelos, conversión HTML ↔ bloques, vista previa e historial.
-- `zip.js` — escritor ZIP sin dependencias para la firma en el navegador.
-- `build-clove.js` — empaquetador y firmador alternativo en Node.
-- `README.md` — esta guía.
+- `index.html` — interface, mode selector, and dialogs.
+- `styles.css` — editor interface.
+- `app.js` — models, HTML ↔ blocks conversion, preview, and history.
+- `zip.js` — dependency-free ZIP writer for browser signing.
+- `build-clove.js` — alternative Node packager and signer.
+- `README.md` — this guide.
 
-## Formato del proyecto exportado
+## Exported project format
 
 ```json
 {
@@ -162,5 +160,5 @@ paquete instalado con el mismo id se sustituye al reinstalarlo.
 }
 ```
 
-`build-clove.js` solo lee `config` y `files`; el resto sirve para reabrir y
-seguir editando el proyecto (y para convertir entre los dos modos).
+`build-clove.js` only reads `config` and `files`; the rest is for reopening and
+continuing to edit the project (and for converting between the two modes).

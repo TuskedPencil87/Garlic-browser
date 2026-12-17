@@ -1,25 +1,25 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' data:; form-action https://duckduckgo.com; base-uri 'none'">
-  <title>Nueva pestaña</title>
+  <title>New tab</title>
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="newtab.css">
 </head>
 <body>
   <main>
     <div class="brand"><img class="brand-icon" src="assets/garlic.svg" alt="" width="64" height="64"><span>Garlic</span></div>
-    <p class="tagline">Lo esencial, sin envoltorio.</p>
+    <p class="tagline" data-i18n="Lo esencial, sin envoltorio.">The essentials, without the wrapping.</p>
 
     <form action="https://duckduckgo.com/" method="get">
-      <input id="query" type="search" name="q" placeholder="Buscar en DuckDuckGo" autocomplete="off" spellcheck="false" autofocus>
-      <button type="submit">Buscar</button>
+      <input id="query" type="search" name="q" data-i18n-placeholder="Buscar en DuckDuckGo" placeholder="Search DuckDuckGo" autocomplete="off" spellcheck="false" autofocus>
+      <button type="submit" data-i18n="Buscar">Search</button>
     </form>
 
-    <p class="hint">Escribe un término para buscar, o una dirección para navegar.</p>
-    <a href="https://duckduckgo.com/">Ir a DuckDuckGo</a>
+    <p class="hint" data-i18n="Escribe un término para buscar, o una dirección para navegar.">Type a term to search, or an address to navigate.</p>
+    <a href="https://duckduckgo.com/" data-i18n="Ir a DuckDuckGo">Go to DuckDuckGo</a>
   </main>
 </body>
 </html>

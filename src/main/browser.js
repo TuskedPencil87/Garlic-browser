@@ -7,6 +7,16 @@ const { normalizeUrl } = require('./config');
 const { classify } = require('./classification');
 const { allows } = require('./permissions');
 const peel = require('./peel');
+const { t } = require('./i18n');
+
+const NEWTAB_I18N_KEYS = [
+  'Nueva pestaña',
+  'Lo esencial, sin envoltorio.',
+  'Buscar en DuckDuckGo',
+  'Buscar',
+  'Escribe un término para buscar, o una dirección para navegar.',
+  'Ir a DuckDuckGo'
+];
 
 const ViewClass = WebContentsView || BrowserView;
 const NEWTAB_URL = pathToFileURL(path.join(__dirname, '..', 'ui', 'newtab.html')).href;
@@ -32,6 +42,7 @@ class BrowserManager {
     this.capsuleSessions = new Set();
     this.liveCounter = 0;
     this.theme = 'light';
+    this.language = 'en';
   }
 
   sessionFor(cloveId) {
@@ -197,9 +208,34 @@ class BrowserManager {
     ).catch(() => {});
   }
 
+  applyTranslationsToEntry(entry) {
+    if (!this.isNewTab(entry)) return;
+    const strings = {};
+    for (const key of NEWTAB_I18N_KEYS) strings[key] = t(key);
+    const script = `(() => {
+      const strings = ${JSON.stringify(strings)};
+      document.documentElement.lang = ${JSON.stringify(this.language)};
+      document.title = strings['Nueva pestaña'];
+      document.querySelectorAll('[data-i18n]').forEach((node) => {
+        const value = strings[node.dataset.i18n];
+        if (value !== undefined) node.textContent = value;
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach((node) => {
+        const value = strings[node.dataset.i18nPlaceholder];
+        if (value !== undefined) node.placeholder = value;
+      });
+    })();`;
+    entry.view.webContents.executeJavaScript(script).catch(() => {});
+  }
+
   setTheme(theme) {
     this.theme = theme === 'dark' || theme === 'sepia' || theme === 'system' ? theme : 'light';
     for (const entry of this.views.values()) this.applyThemeToEntry(entry);
+  }
+
+  setLanguage(language) {
+    this.language = language === 'es' ? 'es' : 'en';
+    for (const entry of this.views.values()) this.applyTranslationsToEntry(entry);
   }
 
   buildView(entry) {
@@ -260,6 +296,7 @@ class BrowserManager {
       if (!isLive()) return;
       this.applyPeel(id, tab.peelLevel, false);
       this.applyThemeToEntry(entry);
+      this.applyTranslationsToEntry(entry);
       this.save();
       this.onChange();
     });
@@ -291,7 +328,7 @@ class BrowserManager {
       if (result.clove !== tab.cloveId && this.state.cloves.some((clove) => clove.id === result.clove)) {
         event.preventDefault();
         this.moveTabToClove(id, result.clove, navigatedUrl);
-        this.state.status = `${result.reason} · movida a ${result.clove}`;
+        this.state.status = t('{reason} · movida a {clove}', { reason: result.reason, clove: t(result.clove) });
         this.save();
         this.onChange();
       }
@@ -349,7 +386,7 @@ class BrowserManager {
       id,
       cloveId,
       url: targetUrl,
-      title: options.title || 'Nueva pestaña',
+      title: options.title || t('Nueva pestaña'),
       peelLevel: initialPeel,
       peelKeys: [],
       peelApplied: []
@@ -431,7 +468,7 @@ class BrowserManager {
     const peelLevel = entry.tab.peelLevel;
     this.closeTab(id);
     const tab = this.createTab(cloveId, url, { peelLevel });
-    this.state.status = `pestaña movida a ${cloveId}`;
+    this.state.status = t('pestaña movida a {clove}', { clove: t(cloveId) });
     this.save();
     this.onChange();
     return tab;

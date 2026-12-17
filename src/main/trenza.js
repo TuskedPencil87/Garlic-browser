@@ -5,6 +5,7 @@
 
 const crypto = require('node:crypto');
 const { cleanDomain } = require('./validation');
+const { t } = require('./i18n');
 
 const MAGIC = 'GARLIC-TRENZA';
 const VERSION = 1;
@@ -15,7 +16,7 @@ const KDF = { name: 'scrypt', N: 16384, r: 8, p: 1 };
 function checkPassphrase(passphrase) {
   const value = String(passphrase || '');
   if (value.length < MIN_PASSPHRASE) {
-    throw new Error(`La contraseña debe tener al menos ${MIN_PASSPHRASE} caracteres`);
+    throw new Error(t('La contraseña debe tener al menos {count} caracteres', { count: MIN_PASSPHRASE }));
   }
   return value;
 }
@@ -37,7 +38,7 @@ function allowedUrl(value) {
 
 function buildBundle(state, cloveId) {
   const clove = state.cloves.find((item) => item.id === cloveId);
-  if (!clove) throw new Error('Diente no encontrado');
+  if (!clove) throw new Error(t('Diente no encontrado'));
 
   return {
     format: MAGIC,
@@ -64,11 +65,11 @@ function buildBundle(state, cloveId) {
 
 function validateBundle(payload) {
   if (!payload || payload.format !== MAGIC || payload.version !== VERSION) {
-    throw new Error('Archivo Trenza no reconocido');
+    throw new Error(t('Archivo Trenza no reconocido'));
   }
-  if (!payload.clove || typeof payload.clove.id !== 'string') throw new Error('Trenza sin diente');
-  if (!Array.isArray(payload.tabs) || !Array.isArray(payload.rules)) throw new Error('Trenza incompleta');
-  if (!payload.overrides || typeof payload.overrides !== 'object') throw new Error('Trenza incompleta');
+  if (!payload.clove || typeof payload.clove.id !== 'string') throw new Error(t('Trenza sin diente'));
+  if (!Array.isArray(payload.tabs) || !Array.isArray(payload.rules)) throw new Error(t('Trenza incompleta'));
+  if (!payload.overrides || typeof payload.overrides !== 'object') throw new Error(t('Trenza incompleta'));
 }
 
 function applyBundle(state, payload) {
@@ -76,7 +77,7 @@ function applyBundle(state, payload) {
 
   const cloveId = payload.clove.id;
   const clove = state.cloves.find((item) => item.id === cloveId);
-  if (!clove) throw new Error(`El diente ${cloveId} no existe en este navegador`);
+  if (!clove) throw new Error(t('El diente {clove} no existe en este navegador', { clove: t(cloveId) }));
 
   // La política se restaura solo para claves conocidas.
   const policy = payload.clove.policy && typeof payload.clove.policy === 'object' ? payload.clove.policy : {};
@@ -139,7 +140,7 @@ function applyBundle(state, payload) {
 function seal(payload, passphrase) {
   const secret = checkPassphrase(passphrase);
   const bytes = Buffer.from(JSON.stringify(payload), 'utf8');
-  if (bytes.length > 2 * 1024 * 1024) throw new Error('Trenza demasiado grande');
+  if (bytes.length > 2 * 1024 * 1024) throw new Error(t('Trenza demasiado grande'));
 
   const salt = crypto.randomBytes(16);
   const iv = crypto.randomBytes(12);
@@ -163,16 +164,16 @@ function open(archive, passphrase) {
   try {
     envelope = JSON.parse(Buffer.from(archive).toString('utf8'));
   } catch {
-    throw new Error('Archivo Trenza no válido');
+    throw new Error(t('Archivo Trenza no válido'));
   }
 
   if (!envelope || envelope.magic !== MAGIC || envelope.version !== VERSION) {
-    throw new Error('Archivo Trenza no reconocido');
+    throw new Error(t('Archivo Trenza no reconocido'));
   }
   if (!envelope.kdf || envelope.kdf.name !== 'scrypt'
     || envelope.kdf.N !== KDF.N || envelope.kdf.r !== KDF.r || envelope.kdf.p !== KDF.p
     || envelope.cipher !== 'aes-256-gcm') {
-    throw new Error('Formato de Trenza no soportado');
+    throw new Error(t('Formato de Trenza no soportado'));
   }
 
   const salt = Buffer.from(envelope.kdf.salt || '', 'base64');
@@ -180,7 +181,7 @@ function open(archive, passphrase) {
   const authTag = Buffer.from(envelope.authTag || '', 'base64');
   const data = Buffer.from(envelope.data || '', 'base64');
   if (salt.length !== 16 || iv.length !== 12 || authTag.length !== 16 || !data.length) {
-    throw new Error('Archivo Trenza corrupto');
+    throw new Error(t('Archivo Trenza corrupto'));
   }
 
   const decipher = crypto.createDecipheriv('aes-256-gcm', deriveKey(secret, salt), iv);
@@ -189,13 +190,13 @@ function open(archive, passphrase) {
   try {
     plain = Buffer.concat([decipher.update(data), decipher.final()]);
   } catch {
-    throw new Error('Contraseña incorrecta o archivo modificado');
+    throw new Error(t('Contraseña incorrecta o archivo modificado'));
   }
 
   try {
     return JSON.parse(plain.toString('utf8'));
   } catch {
-    throw new Error('Trenza ilegible');
+    throw new Error(t('Trenza ilegible'));
   }
 }
 

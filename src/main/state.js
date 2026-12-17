@@ -6,6 +6,7 @@ const { app } = require('electron');
 const { CLOVES, DEFAULT_RULES } = require('./config');
 const { MAX_RECORDS, normalizeDownload } = require('./downloads');
 const { isTheme } = require('./themes');
+const { isLanguage, setLanguage, t } = require('./i18n');
 
 let cached = null;
 
@@ -56,6 +57,7 @@ function defaults() {
     blocked,
     railCollapsed: false,
     theme: 'light',
+    language: 'en',
     downloadDir: '',
     downloads: [],
     status: ''
@@ -101,7 +103,7 @@ function mergeDefaults(base, raw) {
           id: tab.id,
           cloveId: clove.id,
           url: typeof tab.url === 'string' ? tab.url : 'about:blank',
-          title: typeof tab.title === 'string' ? tab.title : 'Pestaña',
+          title: typeof tab.title === 'string' ? tab.title : t('Pestaña'),
           peelLevel: Number.isInteger(tab.peelLevel) ? tab.peelLevel : 0
         }))
       : [];
@@ -138,6 +140,7 @@ function mergeDefaults(base, raw) {
   }
   merged.railCollapsed = raw.railCollapsed === true;
   merged.theme = isTheme(raw.theme) ? raw.theme : 'light';
+  merged.language = isLanguage(raw.language) ? raw.language : 'en';
   merged.downloadDir = typeof raw.downloadDir === 'string' && path.isAbsolute(raw.downloadDir.trim())
     ? raw.downloadDir.trim()
     : '';
@@ -146,6 +149,7 @@ function mergeDefaults(base, raw) {
     : [];
   merged.status = typeof raw.status === 'string' ? raw.status : '';
   merged.version = 2;
+  setLanguage(merged.language);
   return merged;
 }
 

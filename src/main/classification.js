@@ -1,5 +1,7 @@
 'use strict';
 
+const { t } = require('./i18n');
+
 function hostOf(value) {
   const raw = String(value || '').trim();
   try {
@@ -24,16 +26,16 @@ function classify(url, state) {
   const host = hostOf(url);
   const override = state.overrides[host];
   if (override) {
-    return { clove: override, reason: `override de dominio: ${host}`, host };
+    return { clove: override, reason: t('override de dominio: {host}', { host }), host };
   }
 
   for (const rule of state.rules || []) {
     if (ruleMatches(host, rule.domain)) {
-      return { clove: rule.clove, reason: `regla de dominio: ${rule.domain}`, host };
+      return { clove: rule.clove, reason: t('regla de dominio: {domain}', { domain: rule.domain }), host };
     }
   }
 
-  return { clove: 'sin-clasificar', reason: `sin regla para: ${host}`, host };
+  return { clove: 'sin-clasificar', reason: t('sin regla para: {host}', { host }), host };
 }
 
 module.exports = { hostOf, ruleMatches, classify };

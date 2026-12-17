@@ -32,15 +32,15 @@ try {
   assert.deepEqual(listing.entries.slice(0, 2).map((entry) => entry.type), ['dir', 'dir']);
   assert.equal(listing.entries.find((entry) => entry.name === 'z.txt').size, 4);
 
-  assert.throws(() => files.list('ruta/relativa'), /absoluta/);
+  assert.throws(() => files.list('ruta/relativa'), /absoluta|absolute/i);
   assert.throws(() => files.list(path.join(root, 'no-existe')), /ENOENT/);
-  assert.throws(() => files.list(path.join(root, 'z.txt')), /no es una carpeta/);
+  assert.throws(() => files.list(path.join(root, 'z.txt')), /no es una carpeta|not a folder/i);
 
   const file = files.fileForOpen(path.join(root, 'a.html'));
   assert.equal(file.name, 'a.html');
   assert.equal(file.size, 13);
   assert.equal(fileURLToPath(file.url), path.join(root, 'a.html'));
-  assert.throws(() => files.fileForOpen(root), /no es un archivo/);
+  assert.throws(() => files.fileForOpen(root), /no es un archivo|not a file/i);
 
   assert.equal(files.isOpenable('pagina.HTML'), true);
   assert.equal(files.isOpenable('foto.png'), true);

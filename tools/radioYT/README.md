@@ -1,40 +1,40 @@
 # radioYT
 
-TUI en Python para buscar videos de YouTube y escuchar **solo su audio**, sin abrir navegador ni reproductor de video.
+A Python TUI for searching YouTube videos and listening to **audio only**, without opening a browser or video player.
 
 ```
-┌ Buscar en YouTube: [________________________________]
+┌ Search YouTube: [________________________________]
 ├─────────────────────────────────────────────────────
-│ ▶ 1. Título del video            Canal        3:45
-│   2. Otro video                  Canal       12:08
+│ ▶ 1. Video title              Channel       3:45
+│   2. Another video            Channel      12:08
 ├─────────────────────────────────────────────────────
-│ ▶ Título actual
+│ ▶ Current title
 │ 01:23 ━━━━━━━●────────────── 04:10
-│ 🔊 vol  80% █████████░░░   cola 1/20   repetir off
-└ [Enter] Reproducir  [Space] Pausa  [←/→] ±10s  [n/p]  [q] Salir
+│ 🔊 vol  80% █████████░░░   queue 1/20   repeat off
+└ [Enter] Play  [Space] Pause  [←/→] ±10s  [n/p]  [q] Quit
 ```
 
-## Características
+## Features
 
-- Búsqueda en YouTube con `yt-dlp` (sin API key).
-- Reproducción **solo audio** con VLC/libVLC.
-- Pausa, reanudar, avanzar/retroceder 10 segundos y control de volumen.
-- Lista de resultados como cola: siguiente/anterior y repetición (off / una / todas).
-- Fallback automático: si el stream directo falla, descarga el audio a caché y lo reproduce.
-- Ajustes persistentes (volumen, repetición, última búsqueda) y logs a archivo.
-- Funciona en Windows y Linux (y debería funcionar en macOS si VLC está instalado).
+- YouTube search with `yt-dlp` (no API key).
+- **Audio-only** playback with VLC/libVLC.
+- Pause, resume, seek 10 seconds forward/back, and volume control.
+- Results list acts as a queue: next/previous and repeat (off / one / all).
+- Automatic fallback: if the direct stream fails, it downloads the audio to cache and plays it.
+- Persistent settings (volume, repeat mode, last search) and logs to file.
+- Works on Windows and Linux (and should work on macOS if VLC is installed).
 
-## Requisitos
+## Requirements
 
-- **Python 3.11 o superior**.
-- **VLC** instalado, con `libvlc` accesible:
-  - **Windows:** VLC de **64 bits** (debe coincidir con la arquitectura de Python), desde <https://www.videolan.org/vlc/>.
+- **Python 3.11 or later**.
+- **VLC** installed, with `libvlc` accessible:
+  - **Windows:** **64-bit** VLC (must match Python's architecture), from <https://www.videolan.org/vlc/>.
   - **Linux (Debian/Ubuntu):** `sudo apt install vlc`
   - **Linux (Fedora):** `sudo dnf install vlc`
   - **Arch:** `sudo pacman -S vlc`
-- `ffmpeg` no es obligatorio: VLC decodifica el audio directamente.
+- `ffmpeg` is not required: VLC decodes audio directly.
 
-## Instalación
+## Installation
 
 ### Windows (PowerShell)
 
@@ -47,7 +47,7 @@ python -m pip install -e .
 python -m radioyt
 ```
 
-Si PowerShell bloquea la activación:
+If PowerShell blocks activation:
 
 ```powershell
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
@@ -64,99 +64,99 @@ python -m pip install -e .
 python -m radioyt
 ```
 
-### Comando instalado
+### Installed command
 
-Con el entorno virtual activo también puedes ejecutar:
+With the virtual environment active you can also run:
 
 ```bash
 radioyt
 ```
 
-O usar los lanzadores incluidos, que reutilizan `.venv` sin activarlo:
+Or use the included launchers, which reuse `.venv` without activating it:
 
 - **Windows:** `.\run.ps1`
 - **Linux:** `./run.sh`
 
-## Uso
+## Usage
 
-1. Escribe un término en la barra superior y pulsa **Enter**.
-2. Usa **↑/↓** para elegir un resultado y **Enter** para reproducirlo.
-3. La lista de resultados actúa como cola.
-4. Pulsa **/** en cualquier momento para volver a buscar.
+1. Type a term in the top bar and press **Enter**.
+2. Use **↑/↓** to pick a result and **Enter** to play it.
+3. The results list acts as the queue.
+4. Press **/** at any time to search again.
 
-### Atajos
+### Shortcuts
 
-| Tecla | Acción |
+| Key | Action |
 | --- | --- |
-| `/` | Enfocar la búsqueda |
-| `Esc` | Volver a la lista de resultados |
-| `Enter` | Reproducir el resultado seleccionado |
-| `Espacio` | Pausa / reanudar |
-| `←` / `→` | Retroceder / avanzar 10 s |
-| `+` / `-` | Subir / bajar volumen (5 %) |
-| `n` / `p` | Siguiente / anterior |
-| `r` | Cambiar modo de repetición: off → una → todas |
-| `q` | Salir |
+| `/` | Focus the search |
+| `Esc` | Return to the results list |
+| `Enter` | Play the selected result |
+| `Space` | Pause / resume |
+| `←` / `→` | Seek back / forward 10 s |
+| `+` / `-` | Raise / lower volume (5 %) |
+| `n` / `p` | Next / previous |
+| `r` | Change repeat mode: off → one → all |
+| `q` | Quit |
 
-> Nota: mientras escribes en la búsqueda, las teclas se usan para escribir. Pulsa `Esc` para volver a la lista de resultados y `Enter` para buscar.
+> Note: while typing in the search field, keys are used for typing. Press `Esc` to return to the results list and `Enter` to search.
 
-## Cómo funciona
+## How it works
 
-1. `yt-dlp` ejecuta `ytsearchN:<consulta>` y devuelve metadatos (título, canal, duración) sin descargar nada.
-2. Al reproducir, `yt-dlp` extrae la URL del mejor stream de audio (`bestaudio/best`).
-3. Se crea un `Media` de VLC con esa URL y los headers HTTP necesarios (`User-Agent`, `Referer`).
-4. La UI consulta el estado de VLC cada 500 ms para actualizar progreso y detectar el final.
-5. Si VLC no puede abrir el stream, se descarga el audio a la caché y se reproduce el archivo local. Las descargas de más de 7 días se eliminan al arrancar.
+1. `yt-dlp` runs `ytsearchN:<query>` and returns metadata (title, channel, duration) without downloading anything.
+2. When playing, `yt-dlp` extracts the URL of the best audio stream (`bestaudio/best`).
+3. A VLC `Media` is created with that URL and the needed HTTP headers (`User-Agent`, `Referer`).
+4. The UI polls VLC's state every 500 ms to update progress and detect the end.
+5. If VLC cannot open the stream, the audio is downloaded to cache and the local file is played. Downloads older than 7 days are removed on startup.
 
-## Configuración y datos
+## Configuration and data
 
-Se guardan en las carpetas estándar de tu sistema (vía `platformdirs`):
+These are saved in your system's standard folders (via `platformdirs`):
 
 - **Windows:** `%LOCALAPPDATA%\radioYT\`
-- **Linux:** `~/.config/radioYT/`, `~/.cache/radioYT/` y `~/.local/state/radioYT/`
+- **Linux:** `~/.config/radioYT/`, `~/.cache/radioYT/`, and `~/.local/state/radioYT/`
 
-Archivos relevantes:
+Relevant files:
 
-- `settings.json`: volumen, repetición, última búsqueda.
-- `audio/`: descargas de respaldo.
-- `radioyt.log`: log rotativo para depurar.
+- `settings.json`: volume, repeat mode, last search.
+- `audio/`: fallback downloads.
+- `radioyt.log`: rotating log for debugging.
 
-## Pruebas
+## Tests
 
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
-## Problemas frecuentes
+## Common problems
 
-**«VLC no detectado»**
+**"VLC not detected"**
 
-- Comprueba que VLC está instalado y que Python es de la misma arquitectura (64 bits con VLC de 64 bits).
-- En Windows, si VLC está en una ruta no estándar, define `VLC_HOME`:
+- Check that VLC is installed and that Python is the same architecture (64-bit with 64-bit VLC).
+- On Windows, if VLC is in a non-standard path, set `VLC_HOME`:
 
   ```powershell
   $env:VLC_HOME = "D:\Programas\VLC"
   ```
 
-- En Linux, verifica que `libvlc` exista: `ldconfig -p | grep libvlc`.
+- On Linux, check that `libvlc` exists: `ldconfig -p | grep libvlc`.
 
-**La búsqueda falla o YouTube bloquea la petición**
+**Search fails or YouTube blocks the request**
 
-- Actualiza `yt-dlp`: `python -m pip install --upgrade yt-dlp`
-- Los videos con restricción de edad o privados pueden requerir cookies del navegador; no está incluido en esta versión.
+- Update `yt-dlp`: `python -m pip install --upgrade yt-dlp`
+- Age-restricted or private videos may require browser cookies; this is not included in this version.
 
-**El audio no suena**
+**No audio**
 
-- Sube el volumen con `+`.
-- Revisa el dispositivo de salida por defecto del sistema.
-- Mira `radioyt.log` para ver el error de VLC.
+- Raise the volume with `+`.
+- Check the system's default output device.
+- Look at `radioyt.log` for the VLC error.
 
-**La interfaz se ve mal en Windows**
+**The interface looks wrong on Windows**
 
-- Usa **Windows Terminal** (no la consola antigua) y una fuente con soporte Unicode.
+- Use **Windows Terminal** (not the old console) and a font with Unicode support.
 
-## Estructura
+## Structure
 
 ```
 radioYT/
@@ -181,13 +181,13 @@ radioYT/
 
 ## Roadmap
 
-- Historial y favoritos (SQLite).
-- Cola explícita separada de los resultados.
-- Importar playlists por URL.
-- Descarga permanente de audio a una carpeta elegida.
-- Autoplay de videos relacionados.
-- Soporte opcional de cookies del navegador para videos restringidos.
+- History and favorites (SQLite).
+- An explicit queue separate from the results.
+- Import playlists by URL.
+- Permanent audio download to a chosen folder.
+- Autoplay of related videos.
+- Optional browser-cookie support for restricted videos.
 
-## Licencia
+## License
 
 MIT.

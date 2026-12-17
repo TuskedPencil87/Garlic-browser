@@ -16,6 +16,25 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = resolveTheme(theme);
 }
 
+function t(text, vars) {
+  return garlic && typeof garlic.t === 'function' ? garlic.t(text, vars || {}) : text;
+}
+
+function applyI18n(root = document) {
+  root.querySelectorAll('[data-i18n]').forEach((node) => {
+    node.textContent = t(node.dataset.i18n);
+  });
+  root.querySelectorAll('[data-i18n-title]').forEach((node) => {
+    node.title = t(node.dataset.i18nTitle);
+  });
+  root.querySelectorAll('[data-i18n-placeholder]').forEach((node) => {
+    node.placeholder = t(node.dataset.i18nPlaceholder);
+  });
+  root.querySelectorAll('[data-i18n-aria]').forEach((node) => {
+    node.setAttribute('aria-label', t(node.dataset.i18nAria));
+  });
+}
+
 // Estado del explorador de archivos (historial local al panel).
 let fsHistory = [];
 let fsIndex = -1;
@@ -97,7 +116,7 @@ function makeAction(label, title, handler) {
 function resetRuleForm() {
   editingRuleId = null;
   $('rule-domain').value = '';
-  $('rule-form').querySelector('button[type="submit"]').textContent = 'Añadir';
+  $('rule-form').querySelector('button[type="submit"]').textContent = t('Añadir');
 }
 
 function cloveName(id) {
@@ -107,8 +126,8 @@ function cloveName(id) {
 
 function deleteClove(clove) {
   const tabs = Number(clove.tabCount) || 0;
-  const detail = tabs === 1 ? '1 pestaña' : `${tabs} pestañas`;
-  if (!window.confirm(`¿Eliminar el diente "${clove.name}"? Se cerrarán ${detail} y se borrarán sus reglas y overrides.`)) {
+  const detail = tabs === 1 ? t('1 pestaña') : t('{count} pestañas', { count: tabs });
+  if (!window.confirm(t('¿Eliminar el diente "{name}"? Se cerrarán {detail} y se borrarán sus reglas y overrides.', { name: clove.name, detail }))) {
     return;
   }
   garlic.removeClove(clove.id);
@@ -133,21 +152,21 @@ function renderPanel() {
   for (const rule of current.rules || []) {
     const actions = [];
     if (rule.id && (rule.source === 'user' || rule.source === 'default')) {
-      actions.push(makeAction('✎', 'Editar regla', () => {
+      actions.push(makeAction('✎', t('Editar regla'), () => {
         editingRuleId = rule.id;
         $('rule-domain').value = rule.domain;
         select.value = rule.clove;
-        $('rule-form').querySelector('button[type="submit"]').textContent = 'Guardar';
+        $('rule-form').querySelector('button[type="submit"]').textContent = t('Guardar');
         $('rule-domain').focus();
       }));
-      actions.push(makeAction('×', 'Eliminar regla', () => {
+      actions.push(makeAction('×', t('Eliminar regla'), () => {
         if (editingRuleId === rule.id) resetRuleForm();
         garlic.removeRule(rule.id);
       }));
     }
     const source = rule.source === 'user'
-      ? 'personalizada'
-      : rule.source === 'default' ? 'predeterminada' : `paquete: ${rule.source || '?'}`;
+      ? t('personalizada')
+      : rule.source === 'default' ? t('predeterminada') : t('paquete: {name}', { name: rule.source || '?' });
     rules.appendChild(makeRow(
       `${rule.domain} → ${cloveName(rule.clove)} (${source})`,
       actions,
@@ -159,7 +178,7 @@ function renderPanel() {
   overrides.replaceChildren();
   for (const [domain, cloveId] of Object.entries(current.overrides || {})) {
     overrides.appendChild(makeRow(`${domain} → ${cloveName(cloveId)}`, [
-      makeAction('×', 'Eliminar override', () => garlic.removeOverride(domain))
+      makeAction('×', t('Eliminar override'), () => garlic.removeOverride(domain))
     ], { override: domain }));
   }
 
@@ -169,13 +188,13 @@ function renderPanel() {
   if (!customCloves.length) {
     const empty = document.createElement('div');
     empty.className = 'list-empty';
-    empty.textContent = 'Sin dientes personalizados.';
+    empty.textContent = t('Sin dientes personalizados.');
     cloves.appendChild(empty);
   }
   for (const clove of customCloves) {
     cloves.appendChild(makeRow(
-      `${clove.name} · ${clove.tabCount} ${clove.tabCount === 1 ? 'pestaña' : 'pestañas'}`,
-      [makeAction('×', 'Eliminar diente', () => deleteClove(clove))],
+      `${clove.name} · ${clove.tabCount} ${t(clove.tabCount === 1 ? '1 pestaña' : '{count} pestañas', { count: clove.tabCount })}`,
+      [makeAction('×', t('Eliminar diente'), () => deleteClove(clove))],
       { cloveId: clove.id }
     ));
   }
@@ -221,8 +240,8 @@ function formatSize(bytes) {
 function updateFilesInfo() {
   const info = $('files-info');
   info.textContent = fsMessage || (fsSelected
-    ? `${fsSelected.name} · ${formatSize(fsSelected.size)} · doble clic o Abrir`
-    : fsCurrent ? `${fsCurrent.total} elementos` : '');
+    ? t('{name} · {size} · {hint}', { name: fsSelected.name, size: formatSize(fsSelected.size), hint: t('doble clic o Abrir') })
+    : fsCurrent ? t('{count} elementos', { count: fsCurrent.total }) : '');
   info.classList.toggle('error', fsMessageError);
 }
 
@@ -261,7 +280,7 @@ async function renderFilesResult(result) {
   fsSelected = null;
 
   if (!result || !result.ok) {
-    setFilesMessage(result ? result.error : 'No se pudo leer la carpeta', true);
+    setFilesMessage(result ? t(result.error) : t('No se pudo leer la carpeta'), true);
     updateFilesNav();
     return;
   }
@@ -301,18 +320,18 @@ async function renderFilesResult(result) {
   if (result.truncated) {
     const note = document.createElement('div');
     note.className = 'files-note';
-    note.textContent = `Mostrando ${result.entries.length} de ${result.total} elementos.`;
+    note.textContent = t('Mostrando {shown} de {total} elementos.', { shown: result.entries.length, total: result.total });
     list.appendChild(note);
   }
 
-  setFilesMessage(`${result.total} elementos${result.truncated ? ' (lista limitada)' : ''}`);
+  setFilesMessage(`${t('{count} elementos', { count: result.total })}${result.truncated ? t(' (lista limitada)') : ''}`);
   updateFilesNav();
 }
 
 async function filesGo(targetPath, record = true) {
   const result = await garlic.fsList(targetPath);
   if (!result || !result.ok) {
-    setFilesMessage(result ? result.error : 'No se pudo leer la carpeta', true);
+    setFilesMessage(result ? t(result.error) : t('No se pudo leer la carpeta'), true);
     return false;
   }
   if (record) {
@@ -327,13 +346,13 @@ async function filesGo(targetPath, record = true) {
 }
 
 async function openFile(filePath) {
-  setFilesMessage('Abriendo…');
+  setFilesMessage(t('Abriendo…'));
   const result = await garlic.fsOpen(filePath);
   if (!result || !result.ok) {
-    setFilesMessage(result ? result.error : 'No se pudo abrir el archivo', true);
+    setFilesMessage(result ? t(result.error) : t('No se pudo abrir el archivo'), true);
     return;
   }
-  setFilesMessage(`Abierto en una pestaña: ${result.name}`);
+  setFilesMessage(t('Abierto en una pestaña: {name}', { name: result.name }));
 }
 
 async function loadFilesRoots() {
@@ -415,13 +434,13 @@ function downloadsPanelOpen() {
 
 function downloadStatusLabel(status) {
   const labels = {
-    downloading: 'Descargando',
-    paused: 'Pausada',
-    completed: 'Completada',
-    cancelled: 'Cancelada',
-    interrupted: 'Interrumpida'
+    downloading: t('Descargando'),
+    paused: t('Pausada'),
+    completed: t('Completada'),
+    cancelled: t('Cancelada'),
+    interrupted: t('Interrumpida')
   };
-  return labels[status] || status || 'Descarga';
+  return labels[status] || status || t('Descarga');
 }
 
 function downloadActive(status) {
@@ -439,7 +458,7 @@ function downloadInfo(record) {
   if (!record) return '';
   const received = formatSize(record.receivedBytes);
   const total = formatSize(record.totalBytes);
-  return Number(record.totalBytes) > 0 ? `${received} de ${total}` : `${received} descargados`;
+  return Number(record.totalBytes) > 0 ? t('{done} de {total}', { done: received, total }) : t('{count} descargados', { count: received });
 }
 
 function currentDownload() {
@@ -469,7 +488,7 @@ function updateDownloadsNav() {
 
   $('downloads-retry').disabled = !record || (record.status !== 'interrupted' && record.status !== 'cancelled');
   $('downloads-pause').disabled = !active;
-  $('downloads-pause').textContent = record && record.status === 'paused' ? 'Reanudar' : 'Pausar';
+  $('downloads-pause').textContent = t(record && record.status === 'paused' ? 'Reanudar' : 'Pausar');
   $('downloads-cancel').disabled = !active;
   $('downloads-show').disabled = !record;
   $('downloads-open').disabled = !record || record.status !== 'completed';
@@ -478,7 +497,7 @@ function updateDownloadsNav() {
 
   const info = $('downloads-info');
   if (record) info.textContent = `${downloadStatusLabel(record.status)} · ${downloadInfo(record)} · ${record.file}`;
-  else info.textContent = `${records.length} descarga(s)`;
+  else info.textContent = t(records.length === 1 ? '{count} descarga' : '{count} descargas', { count: records.length });
 }
 
 function renderDownloads(state) {
@@ -488,7 +507,7 @@ function renderDownloads(state) {
   badge.textContent = activeCount ? String(activeCount) : '';
   badge.classList.toggle('hidden', activeCount === 0);
 
-  $('downloads-dir').textContent = state.downloadDir || 'Carpeta de descargas del sistema';
+  $('downloads-dir').textContent = state.downloadDir || t('Carpeta de descargas del sistema');
   $('downloads-dir').title = state.downloadDir || '';
 
   if ($('downloads-panel').classList.contains('hidden')) return;
@@ -501,7 +520,7 @@ function renderDownloads(state) {
   if (!records.length) {
     const note = document.createElement('div');
     note.className = 'downloads-note';
-    note.textContent = 'Todavía no hay descargas. Los archivos que descargues aparecerán aquí.';
+    note.textContent = t('Todavía no hay descargas. Los archivos que descargues aparecerán aquí.');
     list.appendChild(note);
     updateDownloadsNav();
     return;
@@ -537,21 +556,21 @@ function renderDownloads(state) {
     const actions = document.createElement('div');
     actions.className = 'download-actions';
     if (record.status === 'downloading') {
-      actions.appendChild(downloadAction('⏸', 'Pausar descarga', () => garlic.downloadsTogglePause(record.id)));
+      actions.appendChild(downloadAction('⏸', t('Pausar descarga'), () => garlic.downloadsTogglePause(record.id)));
     }
     if (record.status === 'paused') {
-      actions.appendChild(downloadAction('▶', 'Reanudar descarga', () => garlic.downloadsTogglePause(record.id)));
+      actions.appendChild(downloadAction('▶', t('Reanudar descarga'), () => garlic.downloadsTogglePause(record.id)));
     }
     if (downloadActive(record.status)) {
-      actions.appendChild(downloadAction('■', 'Cancelar descarga', () => garlic.downloadsCancel(record.id)));
+      actions.appendChild(downloadAction('■', t('Cancelar descarga'), () => garlic.downloadsCancel(record.id)));
     }
     if (record.status === 'interrupted' || record.status === 'cancelled') {
-      actions.appendChild(downloadAction('↻', 'Reintentar descarga', () => garlic.downloadsRetry(record.id)));
+      actions.appendChild(downloadAction('↻', t('Reintentar descarga'), () => garlic.downloadsRetry(record.id)));
     }
     if (record.status === 'completed') {
-      actions.appendChild(downloadAction('↗', 'Abrir archivo', () => garlic.downloadsOpen(record.id)));
+      actions.appendChild(downloadAction('↗', t('Abrir archivo'), () => garlic.downloadsOpen(record.id)));
     }
-    actions.appendChild(downloadAction('×', 'Quitar del historial', () => garlic.downloadsRemove(record.id)));
+    actions.appendChild(downloadAction('×', t('Quitar del historial'), () => garlic.downloadsRemove(record.id)));
 
     row.append(main, actions);
     row.addEventListener('click', () => selectDownload(record.id));
@@ -572,7 +591,7 @@ function renderDownloads(state) {
 }
 
 function pathBasename(file) {
-  return String(file || '').split(/[\\/]/).pop() || 'Descarga';
+  return String(file || '').split(/[\\/]/).pop() || t('Descarga');
 }
 
 async function openDownloadsPanel() {
@@ -629,13 +648,17 @@ function bindDownloads() {
 function render(state) {
   current = state;
   applyTheme(state.theme);
+  document.documentElement.lang = state.language || 'en';
+  applyI18n();
   const railCollapsed = Boolean(state.railCollapsed);
   document.body.classList.toggle('rail-collapsed', railCollapsed);
   $('rail-toggle').textContent = railCollapsed ? '⟩' : '⟨';
   $('rail-toggle').title = railCollapsed
-    ? 'Mostrar panel de pestañas (Ctrl+B)'
-    : 'Ocultar panel de pestañas (Ctrl+B)';
-  $('rail-toggle').setAttribute('aria-label', railCollapsed ? 'Mostrar panel de pestañas' : 'Ocultar panel de pestañas');
+    ? t('Mostrar panel de pestañas (Ctrl+B)')
+    : t('Ocultar panel de pestañas (Ctrl+B)');
+  $('rail-toggle').setAttribute('aria-label', railCollapsed
+    ? t('Mostrar panel de pestañas')
+    : t('Ocultar panel de pestañas'));
   $('rail-expand').classList.toggle('hidden', !railCollapsed);
 
   const rail = $('rail');
@@ -681,7 +704,7 @@ function render(state) {
     section.className = 'packages';
     const head = document.createElement('div');
     head.className = 'packages-head';
-    head.textContent = `Paquetes · ${state.packages.length}`;
+    head.textContent = t('Paquetes · {count}', { count: state.packages.length });
     section.appendChild(head);
 
     for (const pkg of state.packages) {
@@ -693,7 +716,7 @@ function render(state) {
       const remove = document.createElement('button');
       remove.className = 'tab-close';
       remove.textContent = '×';
-      remove.title = 'Eliminar paquete';
+      remove.title = t('Eliminar paquete');
       remove.addEventListener('click', () => garlic.removePackage(pkg.id));
       row.appendChild(label);
       row.appendChild(remove);
@@ -712,7 +735,9 @@ function render(state) {
 
   $('reason').textContent = state.status ||
     (state.classification ? `${state.classification.clove} — ${state.classification.reason}` : '');
-  $('blocked').textContent = `bloqueados: ${Object.values(state.blocked).reduce((sum, n) => sum + n, 0)}`;
+  $('blocked').textContent = t('bloqueados: {count}', {
+    count: Object.values(state.blocked).reduce((sum, n) => sum + n, 0)
+  });
 
   document.querySelectorAll('[data-peel]').forEach((button) => {
     const level = state.peelLevels && state.peelLevels[Number(button.dataset.peel)];
@@ -722,8 +747,8 @@ function render(state) {
 
   const peelInfo = $('peel-info');
   if (peelInfo) {
-    const info = state.peelInfo || { short: `Nivel ${state.peelLevel}` };
-    peelInfo.textContent = `pelado ${state.peelLevel}: ${info.short}`;
+    const info = state.peelInfo || { short: t('pelado {level}', { level: state.peelLevel }) };
+    peelInfo.textContent = t('pelado {level}: {name}', { level: state.peelLevel, name: info.short });
     peelInfo.title = info.description || '';
   }
 
@@ -789,7 +814,7 @@ function radioytRenderResults() {
   if (!radioyt.tracks.length) {
     const empty = document.createElement('div');
     empty.className = 'radioyt-empty';
-    empty.textContent = 'Busca un tema y elige un resultado para escuchar solo el audio.';
+    empty.textContent = t('Busca un tema y elige un resultado para escuchar solo el audio.');
     list.appendChild(empty);
     return;
   }
@@ -834,12 +859,12 @@ function radioytSelect(index) {
   radioyt.index = index;
   radioytRenderResults();
   radioytUpdateNowPlaying();
-  radioytStatus(`Seleccionado: ${radioytCurrentTrack().title}. Pulsa ▶ o doble clic para escuchar solo el audio.`);
+  radioytStatus(t('Seleccionado: {title}. Pulsa ▶ o doble clic para escuchar solo el audio.', { title: radioytCurrentTrack().title }));
 }
 
 function radioytUpdateNowPlaying() {
   const track = radioytCurrentTrack();
-  $('radioyt-title').textContent = track ? track.title : 'Nada en reproducción';
+  $('radioyt-title').textContent = track ? track.title : t('Nada en reproducción');
   $('radioyt-channel').textContent = track ? track.channel : '';
   $('radioyt-duration').textContent = radioytFormatTime(track ? track.duration : 0);
   const art = $('radioyt-art');
@@ -851,11 +876,11 @@ function radioytUpdateControls() {
   const audio = $('radioyt-audio');
   const playing = !audio.paused;
   $('radioyt-play').textContent = playing ? '❚❚' : '▶';
-  $('radioyt-play').title = playing ? 'Pausar (Espacio)' : 'Reproducir (Espacio)';
+  $('radioyt-play').title = t(playing ? 'Pausar (Espacio)' : 'Reproducir (Espacio)');
   const button = $('radioyt-repeat');
-  const labels = { off: 'desactivada', one: 'una pista', all: 'todas las pistas' };
+  const labels = { off: t('desactivada'), one: t('una pista'), all: t('todas las pistas') };
   button.textContent = radioyt.repeat === 'one' ? '↻1' : '↻';
-  button.title = `Repetición: ${labels[radioyt.repeat]} (R)`;
+  button.title = t('Repetición: {mode} (R)', { mode: labels[radioyt.repeat] });
   button.classList.toggle('active', radioyt.repeat !== 'off');
 }
 
@@ -863,22 +888,22 @@ function radioytSetStatusForEngine(engine) {
   if (engine && engine.ok) {
     $('radioyt-engine').textContent = `yt-dlp ${engine.version} · ${engine.source}`;
   } else {
-    $('radioyt-engine').textContent = 'yt-dlp no disponible';
+    $('radioyt-engine').textContent = t('yt-dlp no disponible');
   }
 }
 
 async function radioytEnsure() {
   if (radioyt.base) return true;
-  radioytStatus('Preparando el motor de audio…');
+  radioytStatus(t('Preparando el motor de audio…'));
   let result;
   try {
     result = await garlic.radioytStart();
   } catch (error) {
-    radioytStatus(`No se pudo iniciar RadioYT: ${error.message}`, true);
+    radioytStatus(t('No se pudo iniciar RadioYT: {error}', { error: error.message }), true);
     return false;
   }
   if (!result || !result.ok) {
-    radioytStatus(result && result.error ? result.error : 'No se pudo iniciar RadioYT.', true);
+    radioytStatus(result && result.error ? t(result.error) : t('No se pudo iniciar RadioYT.'), true);
     return false;
   }
   const base = result.base;
@@ -890,11 +915,11 @@ async function radioytEnsure() {
   }
   radioytSetStatusForEngine(engine);
   if (!engine || !engine.ok) {
-    radioytStatus(engine && engine.error ? engine.error : 'El motor de audio incluido no está disponible.', true);
+    radioytStatus(engine && engine.error ? t(engine.error) : t('El motor de audio incluido no está disponible.'), true);
     return false;
   }
   radioyt.base = base;
-  radioytStatus('Listo. Busca un tema para empezar.');
+  radioytStatus(t('Listo. Busca un tema para empezar.'));
   return true;
 }
 
@@ -906,7 +931,7 @@ async function radioytPlay(index) {
   if (!(await radioytEnsure())) return;
   const track = radioytCurrentTrack();
   if (!track) return;
-  radioytStatus(`Obteniendo audio: ${track.title}…`);
+  radioytStatus(t('Obteniendo audio: {title}…', { title: track.title }));
   let details;
   try {
     details = await garlic.radioytInfo(track.id);
@@ -914,7 +939,7 @@ async function radioytPlay(index) {
     details = { ok: false, error: error.message };
   }
   if (!details || !details.ok) {
-    radioytStatus(details && details.error ? details.error : 'No se pudo obtener el audio.', true);
+    radioytStatus(details && details.error ? t(details.error) : t('No se pudo obtener el audio.'), true);
     return;
   }
   const audio = $('radioyt-audio');
@@ -923,9 +948,9 @@ async function radioytPlay(index) {
   audio.load();
   try {
     await audio.play();
-    radioytStatus(`Reproduciendo: ${track.title}`);
+    radioytStatus(t('Reproduciendo: {title}', { title: track.title }));
   } catch (error) {
-    radioytStatus(`No se pudo reproducir: ${error.message}`, true);
+    radioytStatus(t('No se pudo reproducir: {error}', { error: error.message }), true);
   }
   radioytUpdateControls();
 }
@@ -936,7 +961,7 @@ async function radioytSearch(query) {
   if (!(await radioytEnsure())) return;
 
   const token = ++radioyt.token;
-  radioytStatus('Buscando en YouTube…');
+  radioytStatus(t('Buscando en YouTube…'));
   let result;
   try {
     result = await garlic.radioytSearch(text, 20);
@@ -945,7 +970,7 @@ async function radioytSearch(query) {
   }
   if (token !== radioyt.token) return;
   if (!result || !result.ok) {
-    radioytStatus(result && result.error ? result.error : 'La búsqueda falló.', true);
+    radioytStatus(result && result.error ? t(result.error) : t('La búsqueda falló.'), true);
     return;
   }
 
@@ -960,8 +985,8 @@ async function radioytSearch(query) {
   radioytRenderResults();
   radioytUpdateNowPlaying();
   radioytStatus(radioyt.tracks.length
-    ? `${radioyt.tracks.length} resultados. Elige uno para escucharlo.`
-    : 'Sin resultados para esa búsqueda.');
+    ? t('{count} resultados. Elige uno para escucharlo.', { count: radioyt.tracks.length })
+    : t('Sin resultados para esa búsqueda.'));
 }
 
 function radioytStep(direction) {
@@ -982,7 +1007,7 @@ function radioytTogglePlay() {
     return;
   }
   if (audio.paused) {
-    audio.play().catch((error) => radioytStatus(`No se pudo reproducir: ${error.message}`, true));
+    audio.play().catch((error) => radioytStatus(t('No se pudo reproducir: {error}', { error: error.message }), true));
   } else {
     audio.pause();
   }
@@ -1074,11 +1099,11 @@ function bindRadioYT() {
     }
     if (radioyt.index < 0) return;
     if (radioyt.repeat === 'all' || radioyt.index < radioyt.tracks.length - 1) radioytStep(1);
-    else radioytStatus('Fin de la cola.');
+    else radioytStatus(t('Fin de la cola.'));
   });
   audio.addEventListener('error', () => {
     if (audio.error && audio.error.code) {
-      radioytStatus(`Error al reproducir el audio (código ${audio.error.code}).`, true);
+      radioytStatus(t('Error al reproducir el audio (código {code}).', { code: audio.error.code }), true);
     }
   });
 

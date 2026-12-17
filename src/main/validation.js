@@ -1,5 +1,7 @@
 'use strict';
 
+const { t } = require('./i18n');
+
 function cleanDomain(input) {
   const value = String(input || '').trim().toLowerCase()
     .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
@@ -7,7 +9,7 @@ function cleanDomain(input) {
     .split(/[/?#]/)[0];
 
   if (!/^(\*\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/.test(value)) {
-    throw new Error('Dominio no válido');
+    throw new Error(t('Dominio no válido'));
   }
   return value;
 }
@@ -24,13 +26,13 @@ function slugify(input) {
 
 function cleanClove(input, state) {
   const id = String(input || '').trim().toLowerCase();
-  if (!state.cloves.some((clove) => clove.id === id)) throw new Error('Diente no válido');
+  if (!state.cloves.some((clove) => clove.id === id)) throw new Error(t('Diente no válido'));
   return id;
 }
 
 function cleanCloveName(input) {
   const name = String(input || '').trim().replace(/\s+/g, ' ').slice(0, 40);
-  if (name.length < 2) throw new Error('Nombre de diente demasiado corto');
+  if (name.length < 2) throw new Error(t('Nombre de diente demasiado corto'));
   return name;
 }
 

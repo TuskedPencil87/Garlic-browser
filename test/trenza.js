@@ -38,12 +38,12 @@ assert.deepEqual(bundle.overrides, { 'otro.org': 'lectura' });
 const archive = trenza.seal(bundle, 'clave-segura-123');
 assert.equal(JSON.parse(archive.toString('utf8')).magic, trenza.MAGIC);
 assert.deepEqual(trenza.open(archive, 'clave-segura-123'), bundle);
-assert.throws(() => trenza.open(archive, 'clave-equivocada'), /Contraseña incorrecta/);
-assert.throws(() => trenza.seal(bundle, 'corta'), /al menos 8/);
+assert.throws(() => trenza.open(archive, 'clave-equivocada'), /Contraseña incorrecta|Incorrect passphrase/i);
+assert.throws(() => trenza.seal(bundle, 'corta'), /al menos 8|at least 8/i);
 
 const tampered = JSON.parse(archive.toString('utf8'));
 tampered.data = `${tampered.data.slice(0, -2)}AA`;
-assert.throws(() => trenza.open(Buffer.from(JSON.stringify(tampered)), 'clave-segura-123'), /Contraseña incorrecta|corrupto/);
+assert.throws(() => trenza.open(Buffer.from(JSON.stringify(tampered)), 'clave-segura-123'), /Contraseña incorrecta|corrupto|Incorrect passphrase|corrupt/i);
 
 const target = freshState();
 target.cloves[0].policy.peelOnLoad = 0;
@@ -63,7 +63,7 @@ assert.equal(again.tabsAdded, 0);
 assert.equal(again.rulesAdded, 0);
 assert.equal(again.overridesAdded, 0);
 
-assert.throws(() => trenza.applyBundle(target, { format: 'otro' }), /no reconocido/);
-assert.throws(() => trenza.applyBundle(target, { ...bundle, clove: { id: 'inexistente' } }), /no existe/);
+assert.throws(() => trenza.applyBundle(target, { format: 'otro' }), /no reconocido|unrecognized/i);
+assert.throws(() => trenza.applyBundle(target, { ...bundle, clove: { id: 'inexistente' } }), /no existe|does not exist/i);
 
 console.log('trenza OK');

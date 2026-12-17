@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { t } = require('./i18n');
 
 const MAX_ENTRIES = 2000;
 
@@ -41,14 +42,14 @@ function roots() {
   }
 
   const home = os.homedir();
-  if (home) result.push({ path: home, name: `Inicio (${home})`, kind: 'home' });
+  if (home) result.push({ path: home, name: t('Inicio ({path})', { path: home }), kind: 'home' });
   return result;
 }
 
 function resolvePath(input) {
   const value = String(input == null ? '' : input).trim();
-  if (!value) throw new Error('Ruta vacía');
-  if (!path.isAbsolute(value)) throw new Error('La ruta debe ser absoluta');
+  if (!value) throw new Error(t('Ruta vacía'));
+  if (!path.isAbsolute(value)) throw new Error(t('La ruta debe ser absoluta'));
   // Resuelve enlaces y '..' antes de tocar el sistema de archivos, de modo
   // que la ruta devuelta a la UI siempre es la real.
   return fs.realpathSync(value);
@@ -81,7 +82,7 @@ function describeEntry(name, full) {
 function list(dirPath) {
   const target = resolvePath(dirPath);
   const stat = fs.statSync(target);
-  if (!stat.isDirectory()) throw new Error('La ruta no es una carpeta');
+  if (!stat.isDirectory()) throw new Error(t('La ruta no es una carpeta'));
 
   const entries = fs.readdirSync(target).map((name) => describeEntry(name, path.join(target, name)));
   entries.sort((a, b) => {
@@ -106,7 +107,7 @@ function isOpenable(fileName) {
 function fileForOpen(filePath) {
   const target = resolvePath(filePath);
   const stat = fs.statSync(target);
-  if (!stat.isFile()) throw new Error('La ruta no es un archivo');
+  if (!stat.isFile()) throw new Error(t('La ruta no es un archivo'));
   return {
     path: target,
     name: path.basename(target),

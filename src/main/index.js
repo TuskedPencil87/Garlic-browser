@@ -18,6 +18,7 @@ const radioyt = require('./radioyt');
 const BrowserManager = require('./browser');
 const peel = require('./peel');
 const { THEMES, isTheme, themeLabel } = require('./themes');
+const { LANGUAGES, isLanguage, setLanguage: setI18nLanguage, t } = require('./i18n');
 
 // Windows usa el nombre y el AppUserModelID para agrupar la aplicación en el
 // administrador de tareas, la barra de tareas y las notificaciones. Se fijan
@@ -99,10 +100,20 @@ function setOverlay(name, open) {
   if (manager) manager.setGeometry(geometry());
 }
 
+function translatePeel(level) {
+  if (!level || typeof level !== 'object') return level;
+  return {
+    ...level,
+    short: t(level.short),
+    description: t(level.description)
+  };
+}
+
 function snapshot() {
   const tabs = {};
   const cloves = state.cloves.map((clove) => ({
     ...clove,
+    name: t(clove.name),
     tabCount: state.tabs[clove.id].length
   }));
 
@@ -123,7 +134,9 @@ function snapshot() {
     activeUrl: active ? active.tab.url : '',
     railCollapsed: Boolean(state.railCollapsed),
     theme: state.theme,
-    themes: THEMES,
+    themes: THEMES.map((theme) => ({ ...theme, label: t(theme.label) })),
+    language: state.language,
+    languages: LANGUAGES,
     cloves,
     tabs,
     classification: active ? classify(active.tab.url, state) : null,
@@ -135,8 +148,8 @@ function snapshot() {
     downloadDir: downloads ? downloads.root() : (state.downloadDir || ''),
     status: state.status,
     peelLevel: active ? active.tab.peelLevel : 0,
-    peelInfo: peel.describe(active ? active.tab.peelLevel : 0),
-    peelLevels: peel.levels(),
+    peelInfo: translatePeel(peel.describe(active ? active.tab.peelLevel : 0)),
+    peelLevels: peel.levels().map(translatePeel),
     packages: packages ? packages.list().map((item) => ({
       id: item.id,
       name: item.name,
@@ -174,7 +187,19 @@ function setTheme(theme) {
   state.theme = theme;
   if (manager) manager.setTheme(theme);
   if (win && !win.isDestroyed()) win.setBackgroundColor(backgroundColorFor(theme));
-  state.status = `tema: ${themeLabel(theme).toLowerCase()}`;
+  state.status = t('tema: {theme}', { theme: t(themeLabel(theme)).toLowerCase() });
+  stateStore.saveState();
+  pushState();
+  return true;
+}
+
+function changeLanguage(language) {
+  if (!isLanguage(language)) return false;
+  state.language = language;
+  setI18nLanguage(language);
+  if (manager) manager.setLanguage(language);
+  const label = language === 'en' ? 'English' : 'Español';
+  state.status = t('idioma: {language}', { language: label });
   stateStore.saveState();
   pushState();
   return true;
@@ -186,35 +211,44 @@ function appMenuTemplate() {
   )).length;
 
   return [
-    { label: 'Instalar paquete .clove…', click: () => sendMenuAction('install') },
-    { label: 'Añadir clave de firma…', click: () => sendMenuAction('key') },
+    { label: t('Instalar paquete .clove…'), click: () => sendMenuAction('install') },
+    { label: t('Añadir clave de firma…'), click: () => sendMenuAction('key') },
     { type: 'separator' },
-    { label: 'Reglas de clasificación…', click: () => sendMenuAction('rules') },
+    { label: t('Reglas de clasificación…'), click: () => sendMenuAction('rules') },
     {
-      label: 'Añadir página actual a…',
+      label: t('Añadir página actual a…'),
       submenu: state.cloves.map((clove) => ({
-        label: clove.name,
+        label: t(clove.name),
         click: () => addActivePageToClove(clove.id)
       }))
     },
     {
-      label: 'Tema',
+      label: t('Tema'),
       submenu: THEMES.map((theme) => ({
-        label: theme.label,
+        label: t(theme.label),
         type: 'radio',
         checked: state.theme === theme.id,
         click: () => setTheme(theme.id)
       }))
     },
-    { label: 'Explorador de archivos…', click: () => sendMenuAction('files') },
     {
-      label: activeDownloads ? `Descargas (${activeDownloads})…` : 'Descargas…',
+      label: state.language === 'es' ? t('Idioma') : 'Language',
+      submenu: LANGUAGES.map((language) => ({
+        label: language.label,
+        type: 'radio',
+        checked: state.language === language.id,
+        click: () => changeLanguage(language.id)
+      }))
+    },
+    { label: t('Explorador de archivos…'), click: () => sendMenuAction('files') },
+    {
+      label: activeDownloads ? t('Descargas ({count})…', { count: activeDownloads }) : t('Descargas…'),
       click: () => sendMenuAction('downloads')
     },
     { label: 'RadioYT…', click: () => sendMenuAction('radioyt') },
     { type: 'separator' },
-    { label: 'Exportar diente…', click: () => sendMenuAction('export') },
-    { label: 'Importar Trenza…', click: () => sendMenuAction('import') }
+    { label: t('Exportar diente…'), click: () => sendMenuAction('export') },
+    { label: t('Importar Trenza…'), click: () => sendMenuAction('import') }
   ];
 }
 
@@ -234,7 +268,7 @@ function addActivePageToClove(cloveId) {
   if (!manager) return false;
   const clove = state.cloves.find((item) => item.id === cloveId);
   if (!clove) {
-    state.status = 'diente no válido';
+    state.status = t('diente no válido');
     stateStore.saveState();
     pushState();
     return false;
@@ -242,21 +276,21 @@ function addActivePageToClove(cloveId) {
 
   const active = manager.activeEntry();
   if (!active) {
-    state.status = 'no hay página activa';
+    state.status = t('no hay página activa');
     stateStore.saveState();
     pushState();
     return false;
   }
 
   if (active.tab.cloveId === cloveId) {
-    state.status = `la página ya está en ${clove.name}`;
+    state.status = t('la página ya está en {clove}', { clove: t(clove.name) });
     stateStore.saveState();
     pushState();
     return true;
   }
 
   manager.moveTabToClove(active.tab.id, cloveId, active.tab.url);
-  state.status = `página añadida a ${clove.name}`;
+  state.status = t('página añadida a {clove}', { clove: t(clove.name) });
   stateStore.saveState();
   pushState();
   return true;
@@ -267,7 +301,7 @@ function cloveRequest(request, callback) {
   try {
     parsed = new URL(request.url);
   } catch {
-    return callback({ statusCode: 400, mimeType: 'text/plain; charset=utf-8', data: 'Dirección clove:// inválida' });
+    return callback({ statusCode: 400, mimeType: 'text/plain; charset=utf-8', data: t('Dirección clove:// inválida') });
   }
 
   const id = parsed.hostname || 'local';
@@ -276,14 +310,14 @@ function cloveRequest(request, callback) {
   const file = path.join(base, relative || 'index.html');
 
   if (!file.startsWith(base)) {
-    return callback({ statusCode: 403, mimeType: 'text/plain; charset=utf-8', data: 'Ruta fuera del paquete' });
+    return callback({ statusCode: 403, mimeType: 'text/plain; charset=utf-8', data: t('Ruta fuera del paquete') });
   }
 
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
     return callback({
       statusCode: 404,
       mimeType: 'text/plain; charset=utf-8',
-      data: `clove://${id} no encontrado. Instala el paquete firmado correspondiente.`
+      data: t('clove://{id} no encontrado. Instala el paquete firmado correspondiente.', { id })
     });
   }
 
@@ -325,16 +359,18 @@ function sendReview(kind, title, body, extra = {}) {
 
 function describePackage(inspection) {
   const manifest = inspection.manifest;
-  const permissions = (manifest.permissions || []).join(', ') || 'ninguno';
-  const reviewState = inspection.errors.length ? `ERRORES: ${inspection.errors.join('; ')}` : 'Firma verificada y archivos íntegros';
+  const permissions = (manifest.permissions || []).join(', ') || t('ninguno');
+  const reviewState = inspection.errors.length
+    ? t('ERRORES: {errors}', { errors: inspection.errors.map((error) => t(error)).join('; ') })
+    : t('Firma verificada y archivos íntegros');
   return [
-    `Id: ${manifest.id}`,
-    `Tipo: ${manifest.type}`,
-    `Versión: ${manifest.version || '0.0.0'}`,
-    `Dientes: ${(manifest.cloves || []).join(', ') || 'ninguno'}`,
-    `Permisos: ${permissions}`,
-    `Archivos: ${Object.keys(manifest.files || {}).length}`,
-    `Estado: ${reviewState}`
+    t('Id: {id}', { id: manifest.id }),
+    t('Tipo: {type}', { type: manifest.type }),
+    t('Versión: {version}', { version: manifest.version || '0.0.0' }),
+    t('Dientes: {cloves}', { cloves: (manifest.cloves || []).join(', ') || t('ninguno') }),
+    t('Permisos: {permissions}', { permissions }),
+    t('Archivos: {count}', { count: Object.keys(manifest.files || {}).length }),
+    t('Estado: {state}', { state: reviewState })
   ].join('\n');
 }
 
@@ -362,7 +398,7 @@ function handleInput(event, input) {
     if (active) {
       const next = active.tab.peelLevel >= 3 ? 0 : active.tab.peelLevel + 1;
       manager.applyPeel(active.tab.id, next);
-      state.status = `pelado: ${peel.describe(next).name}`;
+      state.status = t('pelado: {name}', { name: t(peel.describe(next).name) });
       stateStore.saveState();
       pushState();
     }
@@ -375,7 +411,7 @@ function handleInput(event, input) {
     if (active) {
       const next = active.tab.peelLevel <= 0 ? 3 : active.tab.peelLevel - 1;
       manager.applyPeel(active.tab.id, next);
-      state.status = `pelado: ${peel.describe(next).name}`;
+      state.status = t('pelado: {name}', { name: t(peel.describe(next).name) });
       stateStore.saveState();
       pushState();
     }
@@ -392,7 +428,7 @@ function handleInput(event, input) {
   if (key === 't') {
     event.preventDefault();
     manager.createTab(state.activeClove);
-    state.status = 'nueva pestaña';
+    state.status = t('nueva pestaña');
     stateStore.saveState();
     pushState();
     return;
@@ -435,6 +471,7 @@ function createWindow() {
   manager.pagePreload = PAGE_PRELOAD_PATH;
   manager.cloveProtocolHandler = cloveRequest;
   manager.setTheme(state.theme);
+  manager.setLanguage(state.language);
 
   downloads = new DownloadManager({
     state,
@@ -515,6 +552,10 @@ function createWindow() {
 function registerIpc() {
   ipcMain.handle('state:get', () => snapshot());
   ipcMain.handle('theme:set', (_event, theme) => setTheme(theme));
+  ipcMain.handle('language:set', (_event, language) => changeLanguage(language));
+  ipcMain.on('i18n:t', (event, text, vars) => {
+    event.returnValue = t(text, vars);
+  });
 
   ipcMain.handle('clove:activate', (_event, id) => {
     activateClove(id);
@@ -525,16 +566,16 @@ function registerIpc() {
     if (url) {
       if (/^clove:\/\//i.test(url)) {
         tab = manager.createTab(cloveId || state.activeClove, url);
-        state.status = `paquete local: ${hostOf(url)}`;
+        state.status = t('paquete local: {host}', { host: hostOf(url) });
       } else {
         const result = classify(url, state);
         const target = cloveId || result.clove;
         tab = manager.createTab(target, url);
-        state.status = cloveId ? 'pestaña creada' : result.reason;
+        state.status = cloveId ? t('pestaña creada') : t(result.reason);
       }
     } else {
       tab = manager.createTab(cloveId || state.activeClove);
-      state.status = 'nueva pestaña';
+      state.status = t('nueva pestaña');
     }
     stateStore.saveState();
     pushState();
@@ -562,10 +603,10 @@ function registerIpc() {
     const active = manager.activeEntry();
     if (!active) {
       const result = /^clove:\/\//i.test(url)
-        ? { clove: state.activeClove, reason: `paquete local: ${hostOf(url)}` }
+        ? { clove: state.activeClove, reason: t('paquete local: {host}', { host: hostOf(url) }) }
         : classify(url, state);
       manager.createTab(result.clove, url);
-      state.status = result.reason;
+      state.status = t(result.reason);
       stateStore.saveState();
       pushState();
       return;
@@ -573,7 +614,7 @@ function registerIpc() {
 
     if (/^clove:\/\//i.test(url)) {
       manager.loadURL(active.tab.id, url);
-      state.status = `paquete local: ${hostOf(url)}`;
+      state.status = t('paquete local: {host}', { host: hostOf(url) });
       stateStore.saveState();
       pushState();
       return;
@@ -582,13 +623,13 @@ function registerIpc() {
     const result = classify(url, state);
     if (result.clove !== active.tab.cloveId && state.cloves.some((clove) => clove.id === result.clove)) {
       manager.moveTabToClove(active.tab.id, result.clove, url);
-      state.status = `${result.reason} · movida a ${result.clove}`;
+      state.status = t('{reason} · movida a {clove}', { reason: t(result.reason), clove: t(result.clove) });
       stateStore.saveState();
       pushState();
       return;
     }
 
-    state.status = result.reason;
+    state.status = t(result.reason);
     manager.loadURL(active.tab.id, url);
     stateStore.saveState();
     pushState();
@@ -612,7 +653,7 @@ function registerIpc() {
 
   ipcMain.handle('rail:toggle', () => {
     state.railCollapsed = !state.railCollapsed;
-    state.status = state.railCollapsed ? 'panel de pestañas oculto' : 'panel de pestañas visible';
+    state.status = t(state.railCollapsed ? 'panel de pestañas oculto' : 'panel de pestañas visible');
     if (manager) manager.setGeometry(geometry());
     stateStore.saveState();
     pushState();
@@ -635,7 +676,7 @@ function registerIpc() {
     try {
       const file = files.fileForOpen(filePath);
       if (!files.isOpenable(file.name)) {
-        throw new Error(`Formato no compatible: ${path.extname(file.name) || 'sin extensión'}`);
+        throw new Error(t('Formato no compatible: {ext}', { ext: path.extname(file.name) || t('sin extensión') }));
       }
       // Los archivos locales no tienen dominio: van a Sin clasificar.
       const cloveId = state.cloves.some((clove) => clove.id === 'sin-clasificar')
@@ -643,7 +684,7 @@ function registerIpc() {
         : state.cloves[0].id;
       const tab = manager.createTab(cloveId, file.url);
       tab.title = file.name;
-      state.status = `archivo local: ${file.name}`;
+      state.status = t('archivo local: {name}', { name: file.name });
       stateStore.saveState();
       pushState();
       return { ok: true, id: tab.id, url: file.url, name: file.name };
@@ -712,7 +753,7 @@ function registerIpc() {
     const active = manager.activeEntry();
     if (active) {
       manager.applyPeel(active.tab.id, level);
-      state.status = `pelado: ${peel.describe(active.tab.peelLevel).name}`;
+      state.status = t('pelado: {name}', { name: t(peel.describe(active.tab.peelLevel).name) });
       stateStore.saveState();
     }
     pushState();
@@ -723,14 +764,14 @@ function registerIpc() {
   ipcMain.handle('override:set', (_event, domain, cloveId) => {
     const host = hostOf(domain);
     state.overrides[host] = cloveId;
-    state.status = `override guardado: ${host} → ${cloveId}`;
+    state.status = t('override guardado: {host} → {clove}', { host, clove: t(cloveId) });
     stateStore.saveState();
     pushState();
   });
 
   ipcMain.handle('override:remove', (_event, domain) => {
     delete state.overrides[cleanDomain(domain)];
-    state.status = `override eliminado: ${domain}`;
+    state.status = t('override eliminado: {domain}', { domain });
     stateStore.saveState();
     pushState();
   });
@@ -755,10 +796,10 @@ function registerIpc() {
         }
       }
       state.status = moved
-        ? `regla guardada: ${clean} → ${clove} · pestaña movida`
-        : `regla guardada: ${clean} → ${clove}`;
+        ? t('regla guardada: {clean} → {clove} · pestaña movida', { clean, clove: t(clove) })
+        : t('regla guardada: {clean} → {clove}', { clean, clove: t(clove) });
     } catch (error) {
-      state.status = `regla no guardada: ${error.message}`;
+      state.status = t('regla no guardada: {error}', { error: t(error.message) });
     }
     stateStore.saveState();
     pushState();
@@ -774,7 +815,7 @@ function registerIpc() {
         rule = (state.defaultRules || []).find((item) => item.id === id);
         source = 'default';
       }
-      if (!rule) throw new Error('regla no encontrada');
+      if (!rule) throw new Error(t('regla no encontrada'));
       rule.domain = clean;
       rule.clove = clove;
       syncPackageRules();
@@ -787,12 +828,12 @@ function registerIpc() {
           moved = true;
         }
       }
-      const label = source === 'default' ? 'regla predeterminada' : 'regla';
+      const label = t(source === 'default' ? 'regla predeterminada' : 'regla');
       state.status = moved
-        ? `${label} actualizada: ${clean} → ${clove} · pestaña movida`
-        : `${label} actualizada: ${clean} → ${clove}`;
+        ? t('{label} actualizada: {clean} → {clove} · pestaña movida', { label, clean, clove: t(clove) })
+        : t('{label} actualizada: {clean} → {clove}', { label, clean, clove: t(clove) });
     } catch (error) {
-      state.status = `regla no actualizada: ${error.message}`;
+      state.status = t('regla no actualizada: {error}', { error: t(error.message) });
     }
     stateStore.saveState();
     pushState();
@@ -807,7 +848,7 @@ function registerIpc() {
     state.userRules = nextUser;
     state.defaultRules = nextDefault;
     syncPackageRules();
-    state.status = removed ? 'regla eliminada' : 'regla no encontrada';
+    state.status = t(removed ? 'regla eliminada' : 'regla no encontrada');
     stateStore.saveState();
     pushState();
   });
@@ -817,7 +858,7 @@ function registerIpc() {
     state.defaultRules = stateStore.baseDefaultRules();
     state.overrides = {};
     syncPackageRules();
-    state.status = 'reglas restablecidas';
+    state.status = t('reglas restablecidas');
     stateStore.saveState();
     pushState();
   });
@@ -843,23 +884,23 @@ function registerIpc() {
         state.blocked[id] += 1;
       });
       manager.createTab(id, null, { activate: false });
-      state.status = `diente creado: ${cleanName}`;
+      state.status = t('diente creado: {name}', { name: cleanName });
       stateStore.saveState();
       pushState();
       return { ok: true, id };
     } catch (error) {
-      state.status = `no se pudo crear diente: ${error.message}`;
+      state.status = t('no se pudo crear diente: {error}', { error: t(error.message) });
       stateStore.saveState();
       pushState();
-      return { ok: false, error: error.message };
+      return { ok: false, error: t(error.message) };
     }
   });
 
   ipcMain.handle('clove:remove', (_event, id) => {
     try {
       const clove = state.cloves.find((item) => item.id === id);
-      if (!clove) throw new Error('diente no encontrado');
-      if (clove.builtIn) throw new Error('los dientes del sistema no se pueden eliminar');
+      if (!clove) throw new Error(t('Diente no encontrado'));
+      if (clove.builtIn) throw new Error(t('los dientes del sistema no se pueden eliminar'));
 
       const wasActive = state.activeClove === clove.id;
       manager.closeCloveTabs(clove.id);
@@ -886,12 +927,12 @@ function registerIpc() {
       }
 
       syncPackageRules();
-      state.status = `diente eliminado: ${clove.name}`;
+      state.status = t('diente eliminado: {name}', { name: t(clove.name) });
       stateStore.saveState();
       pushState();
       return { ok: true };
     } catch (error) {
-      state.status = `no se pudo borrar diente: ${error.message}`;
+      state.status = t('no se pudo borrar diente: {error}', { error: t(error.message) });
       stateStore.saveState();
       pushState();
       return { ok: false, error: error.message };
@@ -905,42 +946,42 @@ function registerIpc() {
     if (!clove) return;
 
     const bundle = trenza.buildBundle(state, cloveId);
-    sendReview('export', `Exportar ${clove.name}`, [
-      `Diente: ${clove.name}`,
-      `Pestañas: ${bundle.tabs.length}`,
-      `Reglas: ${bundle.rules.length}`,
-      `Overrides: ${Object.keys(bundle.overrides).length}`,
-      'Se guardará como un archivo cifrado .trenza.'
+    sendReview('export', t('Exportar {name}', { name: t(clove.name) }), [
+      t('Diente: {name}', { name: t(clove.name) }),
+      t('Pestañas: {count}', { count: bundle.tabs.length }),
+      t('Reglas: {count}', { count: bundle.rules.length }),
+      t('Overrides: {count}', { count: Object.keys(bundle.overrides).length }),
+      t('Se guardará como un archivo cifrado .trenza.')
     ].join('\n'), {
       cloveId,
-      input: { label: 'Contraseña (mínimo 8 caracteres)', placeholder: '••••••••' }
+      input: { label: t('Contraseña (mínimo 8 caracteres)'), placeholder: '••••••••' }
     });
   });
 
   ipcMain.handle('trenza:requestImport', async () => {
     const result = await dialog.showOpenDialog(win, {
-      title: 'Importar Trenza',
-      filters: [{ name: 'Trenza cifrada', extensions: ['trenza'] }],
+      title: t('Importar Trenza'),
+      filters: [{ name: t('Trenza cifrada'), extensions: ['trenza'] }],
       properties: ['openFile']
     });
     if (result.canceled || !result.filePaths.length) return;
 
     const file = result.filePaths[0];
     try {
-      if (fs.statSync(file).size > 2 * 1024 * 1024) throw new Error('archivo demasiado grande');
+      if (fs.statSync(file).size > 2 * 1024 * 1024) throw new Error(t('archivo demasiado grande'));
       const archive = fs.readFileSync(file);
       const header = JSON.parse(archive.toString('utf8'));
-      if (!header || header.magic !== trenza.MAGIC) throw new Error('no es una Trenza');
-      sendReview('import', 'Importar Trenza', [
-        `Archivo: ${path.basename(file)}`,
-        `Versión: ${header.version}`,
-        'Se fusionará con el estado actual del diente.'
+      if (!header || header.magic !== trenza.MAGIC) throw new Error(t('no es una Trenza'));
+      sendReview('import', t('Importar Trenza'), [
+        t('Archivo: {name}', { name: path.basename(file) }),
+        t('Versión: {version}', { version: header.version }),
+        t('Se fusionará con el estado actual del diente.')
       ].join('\n'), {
         archive,
-        input: { label: 'Contraseña de la Trenza', placeholder: '••••••••' }
+        input: { label: t('Contraseña de la Trenza'), placeholder: '••••••••' }
       });
     } catch (error) {
-      state.status = `no se pudo importar: ${error.message}`;
+      state.status = t('no se pudo importar: {error}', { error: t(error.message) });
       pushState();
     }
   });
@@ -963,7 +1004,7 @@ function registerIpc() {
     const capsule = entry && /^clove:\/\/([^/]+)/i.exec(entry.tab.url);
     const pkg = capsule ? packages.get(capsule[1].toLowerCase()) : null;
     if (!entry || !allows(pkg, 'read:dom', entry.tab.cloveId)) {
-      throw new Error('Lectura de DOM no permitida en este diente');
+      throw new Error(t('Lectura de DOM no permitida en este diente'));
     }
 
     const safeSelector = JSON.stringify(String(selector || 'body').slice(0, 200));
@@ -976,28 +1017,28 @@ function registerIpc() {
 
   ipcMain.handle('package:requestInstall', async () => {
     const result = await dialog.showOpenDialog(win, {
-      title: 'Instalar paquete .clove',
-      filters: [{ name: 'Paquete Garlic', extensions: ['clove'] }],
+      title: t('Instalar paquete .clove'),
+      filters: [{ name: t('Paquete Garlic'), extensions: ['clove'] }],
       properties: ['openFile']
     });
     if (result.canceled || !result.filePaths.length) return;
 
     try {
       const inspection = packages.inspectFile(result.filePaths[0]);
-      sendReview('package', `Instalar ${inspection.manifest.name || 'paquete'}`, describePackage(inspection), {
+      sendReview('package', t('Instalar {name}', { name: inspection.manifest.name || t('paquete') }), describePackage(inspection), {
         filePath: result.filePaths[0],
         blocked: inspection.errors.length > 0
       });
     } catch (error) {
-      state.status = `error al leer paquete: ${error.message}`;
+      state.status = t('error al leer paquete: {error}', { error: t(error.message) });
       pushState();
     }
   });
 
   ipcMain.handle('key:requestAdd', async () => {
     const result = await dialog.showOpenDialog(win, {
-      title: 'Añadir clave pública Ed25519',
-      filters: [{ name: 'Clave PEM', extensions: ['pem', 'pub'] }],
+      title: t('Añadir clave pública Ed25519'),
+      filters: [{ name: t('Clave PEM'), extensions: ['pem', 'pub'] }],
       properties: ['openFile']
     });
     if (result.canceled || !result.filePaths.length) return;
@@ -1006,13 +1047,13 @@ function registerIpc() {
       const file = result.filePaths[0];
       const pem = fs.readFileSync(file, 'utf8');
       const info = packages.inspectKey(pem, path.basename(file));
-      sendReview('key', 'Añadir clave de firma', [
-        `Nombre: ${info.name}`,
-        `Id: ${info.id}`,
-        `Huella SHA-256: ${info.fingerprint}`
+      sendReview('key', t('Añadir clave de firma'), [
+        t('Nombre: {name}', { name: info.name }),
+        t('Id: {id}', { id: info.id }),
+        t('Huella SHA-256: {fingerprint}', { fingerprint: info.fingerprint })
       ].join('\n'), { pem, name: info.name });
     } catch (error) {
-      state.status = `error al leer clave: ${error.message}`;
+      state.status = t('error al leer clave: {error}', { error: t(error.message) });
       pushState();
     }
   });
@@ -1024,45 +1065,45 @@ function registerIpc() {
 
     if (!accepted || review.blocked) {
       state.status = review.blocked
-        ? 'paquete rechazado: firma o archivos inválidos'
-        : review.kind === 'export' || review.kind === 'import' ? 'Trenza cancelada' : 'instalación cancelada';
+        ? t('paquete rechazado: firma o archivos inválidos')
+        : t(review.kind === 'export' || review.kind === 'import' ? 'Trenza cancelada' : 'instalación cancelada');
     } else if (review.kind === 'package') {
       try {
         const installed = packages.install(review.filePath);
         syncPackageRules();
-        state.status = `paquete instalado: ${installed.name}`;
+        state.status = t('paquete instalado: {name}', { name: installed.name });
       } catch (error) {
-        state.status = `error al instalar: ${error.message}`;
+        state.status = t('error al instalar: {error}', { error: t(error.message) });
       }
     } else if (review.kind === 'key') {
       packages.addKey(review.pem, review.name);
-      state.status = 'clave añadida';
+      state.status = t('clave añadida');
     } else if (review.kind === 'export') {
       try {
         const secret = String(passphrase || '');
-        if (secret.length < trenza.MIN_PASSPHRASE) throw new Error('contraseña demasiado corta');
+        if (secret.length < trenza.MIN_PASSPHRASE) throw new Error(t('contraseña demasiado corta'));
         const result = await dialog.showSaveDialog(win, {
-          title: 'Guardar Trenza',
+          title: t('Guardar Trenza'),
           defaultPath: `${review.cloveId}.trenza`,
-          filters: [{ name: 'Trenza cifrada', extensions: ['trenza'] }]
+          filters: [{ name: t('Trenza cifrada'), extensions: ['trenza'] }]
         });
         if (result.canceled || !result.filePath) {
-          state.status = 'Trenza cancelada';
+          state.status = t('Trenza cancelada');
         } else {
           fs.writeFileSync(result.filePath, trenza.seal(trenza.buildBundle(state, review.cloveId), secret));
-          state.status = `Trenza guardada: ${path.basename(result.filePath)}`;
+          state.status = t('Trenza guardada: {name}', { name: path.basename(result.filePath) });
         }
       } catch (error) {
-        state.status = `no se pudo exportar: ${error.message}`;
+        state.status = t('no se pudo exportar: {error}', { error: t(error.message) });
       }
     } else if (review.kind === 'import') {
       try {
         const payload = trenza.open(review.archive, passphrase);
         const summary = trenza.applyBundle(state, payload);
         syncPackageRules();
-        state.status = `Trenza importada en ${summary.cloveId}: ${summary.tabsAdded} pestañas, ${summary.rulesAdded} reglas, ${summary.overridesAdded} overrides`;
+        state.status = t('Trenza importada en {clove}: {tabs} pestañas, {rules} reglas, {overrides} overrides', { clove: t(summary.cloveId), tabs: summary.tabsAdded, rules: summary.rulesAdded, overrides: summary.overridesAdded });
       } catch (error) {
-        state.status = `no se pudo importar: ${error.message}`;
+        state.status = t('no se pudo importar: {error}', { error: t(error.message) });
       }
     }
 
@@ -1073,7 +1114,7 @@ function registerIpc() {
   ipcMain.handle('package:remove', (_event, id) => {
     packages.remove(id);
     syncPackageRules();
-    state.status = `paquete eliminado: ${id}`;
+    state.status = t('paquete eliminado: {id}', { id });
     pushState();
   });
 
@@ -1088,6 +1129,7 @@ function registerIpc() {
 
 app.whenReady().then(() => {
   state = stateStore.loadState();
+  setI18nLanguage(state.language);
   packages = createPackageManager(app.getPath('userData'));
   syncPackageRules();
   stateStore.saveState();

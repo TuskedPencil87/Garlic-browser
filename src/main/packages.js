@@ -5,6 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { readZip } = require('../shared/zip');
 const { unknownPermissions } = require('./permissions');
+const { t } = require('./i18n');
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
 const VALID_TYPES = new Set(['extension', 'capsule']);
@@ -54,11 +55,11 @@ function createPackageManager(baseDir) {
 
   function inspectKey(pem, name) {
     const key = crypto.createPublicKey(String(pem));
-    if (key.asymmetricKeyType !== 'ed25519') throw new Error('La clave debe ser Ed25519');
+    if (key.asymmetricKeyType !== 'ed25519') throw new Error(t('La clave debe ser Ed25519'));
     const value = fingerprint(key);
     return {
       id: value.slice(0, 12),
-      name: String(name || 'Clave'),
+      name: String(name || t('Clave')),
       fingerprint: value,
       publicKey: String(pem).trim()
     };
@@ -81,14 +82,14 @@ function createPackageManager(baseDir) {
     const manifestBytes = byName.get('manifest.json');
     const signature = byName.get('signature.sig');
 
-    if (!manifestBytes) throw new Error('Falta manifest.json');
-    if (!signature) throw new Error('Falta signature.sig');
+    if (!manifestBytes) throw new Error(t('Falta manifest.json'));
+    if (!signature) throw new Error(t('Falta signature.sig'));
 
     let manifest;
     try {
       manifest = JSON.parse(manifestBytes.toString('utf8'));
     } catch {
-      throw new Error('manifest.json no es un JSON válido');
+      throw new Error(t('manifest.json no es un JSON válido'));
     }
 
     const errors = [];
@@ -98,7 +99,7 @@ function createPackageManager(baseDir) {
     if (!Array.isArray(manifest.cloves)) errors.push('lista cloves ausente');
     if (!manifest.files || typeof manifest.files !== 'object') errors.push('mapa files ausente');
     for (const permission of unknownPermissions(manifest)) {
-      errors.push(`permiso desconocido: ${permission}`);
+      errors.push(t('permiso desconocido: {permission}', { permission }));
     }
     if ((manifest.permissions || []).includes('read:dom') && !(manifest.cloves || []).length) {
       errors.push('read:dom requiere declarar al menos un diente');
@@ -106,17 +107,17 @@ function createPackageManager(baseDir) {
 
     const declared = new Set(['manifest.json', 'signature.sig', ...Object.keys(manifest.files || {})]);
     for (const name of byName.keys()) {
-      if (!declared.has(name)) errors.push(`archivo no declarado: ${name}`);
+      if (!declared.has(name)) errors.push(t('archivo no declarado: {file}', { file: name }));
     }
 
     for (const [name, expected] of Object.entries(manifest.files || {})) {
       const data = byName.get(name);
       if (!data) {
-        errors.push(`archivo ausente: ${name}`);
+        errors.push(t('archivo ausente: {file}', { file: name }));
         continue;
       }
       const actual = crypto.createHash('sha256').update(data).digest('hex');
-      if (actual !== expected) errors.push(`hash incorrecto: ${name}`);
+      if (actual !== expected) errors.push(t('hash incorrecto: {file}', { file: name }));
     }
 
     let matchedKey = null;
@@ -128,7 +129,7 @@ function createPackageManager(baseDir) {
         }
       } catch {}
     }
-    if (!matchedKey) errors.push('firma no reconocida: añade primero la clave pública del firmante');
+    if (!matchedKey) errors.push(t('firma no reconocida: añade primero la clave pública del firmante'));
 
     return { manifest, files: byName, errors, matchedKey };
   }
@@ -143,13 +144,13 @@ function createPackageManager(baseDir) {
 
     const { manifest } = inspected;
     const target = path.join(packagesDir, manifest.id);
-    if (!target.startsWith(packagesDir)) throw new Error('Ruta de instalación inválida');
+    if (!target.startsWith(packagesDir)) throw new Error(t('Ruta de instalación inválida'));
     fs.mkdirSync(target, { recursive: true });
 
     for (const [name, data] of inspected.files) {
       if (name === 'manifest.json' || name === 'signature.sig') continue;
       const destination = path.join(target, ...name.split('/'));
-      if (!destination.startsWith(target)) throw new Error('Archivo fuera del paquete');
+      if (!destination.startsWith(target)) throw new Error(t('Archivo fuera del paquete'));
       fs.mkdirSync(path.dirname(destination), { recursive: true });
       fs.writeFileSync(destination, data);
     }

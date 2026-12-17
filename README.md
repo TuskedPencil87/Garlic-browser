@@ -1,35 +1,35 @@
 # Garlic
 
-> Un navegador que elimina capas hasta dejar lo esencial, organiza la navegación por contexto y ejecuta contenido propio en un espacio cerrado y verificable.
+> A browser that strips away layers until only the essentials remain, organizes browsing by context, and runs your own content in a closed, verifiable space.
 
-Para continuar en otra sesión, consultar `ESTADO_SESION.txt`.
+To continue in another session, see `ESTADO_SESION.txt`.
 
-## Estado
+## Status
 
-Fases 0 a 5 completadas: contrato, esqueleto, pelado, clasificación, bloqueo local e instalador firmado de `.clove`. Además: Trenza (exportación cifrada), permisos `read:dom` con bridge por cápsula, restauración de pestañas, editor de reglas, explorador de archivos y gestor de descargas.
+Phases 0 through 5 are complete: the contract, skeleton, peeling, classification, local blocking, and signed `.clove` installer. Also included: Braid (encrypted export), `read:dom` permissions with a per-capsule bridge, tab restoration, a rules editor, a file browser, and a download manager.
 
-La persistencia usa JSON en `userData`. No se usa SQLite porque el navegador no tiene cuentas ni logins: no hay sesiones de usuario que gestionar.
+Persistence uses JSON in `userData`. SQLite is not used because the browser has no accounts or logins: there are no user sessions to manage.
 
-## Ejecutar
+## Run
 
-Requiere Node.js 18+ y Electron instalado. Para abrirlo con doble clic, usa **`Abrir Garlic.bat`** en la raíz del proyecto. Si existe la versión compilada (`dist\Garlic-win32-x64\Garlic.exe`), el `.bat` la abre y Windows la muestra como **Garlic** con su icono; si no existe, arranca en modo desarrollo.
+Requires Node.js 18+ and an installed Electron. To open it by double-clicking, use **`Abrir Garlic.bat`** in the project root. If the compiled version exists (`dist\Garlic-win32-x64\Garlic.exe`), the `.bat` opens it and Windows shows it as **Garlic** with its icon; otherwise it starts in development mode.
 
-`npm start` ejecuta Electron directamente, así que en el administrador de tareas aparece como **Electron**. Para que aparezca con el nombre e icono de Garlic, usa el ejecutable compilado.
+`npm start` runs Electron directly, so it appears in the task manager as **Electron**. To make it appear with the Garlic name and icon, use the compiled executable.
 
-Desde PowerShell (modo desarrollo):
+From PowerShell (development mode):
 
 ```powershell
 npm install
 npm start
 ```
 
-Comprobación rápida de la clasificación:
+Quick classification check:
 
 ```powershell
 npm test
 ```
 
-Comprobaciones que abrirán Electron unos segundos:
+Checks that will open Electron for a few seconds:
 
 ```powershell
 node node_modules\electron\cli.js test\nav-check.js
@@ -41,55 +41,59 @@ node node_modules\electron\cli.js test\download-check.js
 node node_modules\electron\cli.js test\radioyt-check.js
 ```
 
-Versión fijada: Electron 45.5.0.
+Pinned version: Electron 45.5.0.
 
-## Menú superior
+## Top menu
 
-Las acciones que no son navegación básica están agrupadas en el botón **Menú** de la barra superior: instalar paquetes `.clove`, añadir claves, reglas de clasificación, **añadir la página actual a un diente**, explorador de archivos, descargas, RadioYT y exportar/importar Trenzas. El menú se despliega sobre la página y mantiene la barra despejada; `Ctrl+J` sigue abriendo directamente el panel de descargas.
+Actions that are not basic navigation are grouped in the **Menu** button in the top bar: install `.clove` packages, add keys, classification rules, **add the current page to a clove**, the file browser, downloads, RadioYT, and export/import Braids. The menu opens over the page and keeps the bar uncluttered; `Ctrl+J` still opens the downloads panel directly.
 
-La barra de dirección sigue la URL de la pestaña activa y se actualiza al navegar, retroceder, avanzar o cambiar de pestaña. Mientras escribes se respeta lo que hay en la casilla; `Esc` restaura la URL real y `Enter` navega y devuelve el control a la página.
+The address bar follows the active tab's URL and updates on navigation, back, forward, or tab switches. While you type, the address bar respects what is in the field; `Esc` restores the real URL and `Enter` navigates and returns focus to the page.
 
-## Temas
+## Themes
 
-El submenú **Tema** del menú **Menú** permite elegir entre **Claro**, **Oscuro**, **Sepia** y **Sistema**:
+The **Theme** submenu in the **Menu** menu lets you choose between **Light**, **Dark**, **Sepia**, and **System**:
 
-- **Claro** es la paleta original, con fondo papel y acento verde.
-- **Oscuro** invierte la interfaz para entornos con poca luz.
-- **Sepia** usa tonos cálidos para lectura prolongada.
-- **Sistema** sigue la preferencia de Windows o Linux y cambia en vivo cuando el sistema cambia de modo.
+- **Light** is the original palette, with a paper background and green accent.
+- **Dark** inverts the interface for low-light environments.
+- **Sepia** uses warm tones for extended reading.
+- **System** follows the Windows or Linux preference and changes live when the system switches modes.
 
-La elección se guarda en `state.json` (`theme`) y se aplica a la barra, el rail, los paneles, las revisiones y la página de nueva pestaña. Las paletas viven en `src/ui/theme.css` y la lógica compartida en `src/main/themes.js`. La interfaz aplica el tema resolviendo `system` a claro u oscuro con `prefers-color-scheme`.
+The choice is saved in `state.json` (`theme`) and applied to the bar, the rail, the panels, reviews, and the new tab page. Palettes live in `src/ui/theme.css` and the shared logic in `src/main/themes.js`. The interface applies the theme by resolving `system` to light or dark with `prefers-color-scheme`.
+
+## Language
+
+The **Language** submenu in the app menu lets you choose between **English** and **Español**. English is the default. The choice is saved in `state.json` (`language`) and applies to the whole interface: buttons, dialogs, status messages, and the app menu. Switching language takes effect immediately, without restarting.
 
 ## RadioYT
 
-El apartado **RadioYT…** del **Menú** abre un panel lateral con la versión web del reproductor de audio de YouTube: busca temas, muestra los resultados como cola y reproduce solo el audio. Haz clic en un resultado para seleccionarlo y pulsa **▶**, `Espacio` o doble clic para reproducirlo; los botones `⏮`/`⏭` recorren la cola. También hay pausa, salto ±10 s, volumen, repetición (desactivada / una pista / todas) y atajos de teclado (`/` buscar, `Espacio` pausar, `←`/`→` saltar, `+`/`-` volumen, `N`/`P` pista, `R` repetir, `Esc` cerrar). El volumen, la repetición y la última búsqueda se guardan en `localStorage`.
+The **RadioYT…** entry in the **Menu** opens a side panel with the web version of the YouTube audio player: it searches for tracks, shows the results as a queue, and plays audio only. Click a result to select it and press **▶**, `Space`, or double-click to play it; the `⏮`/`⏭` buttons walk the queue. It also has pause, ±10 s seek, volume, repeat (off / one track / all), and keyboard shortcuts (`/` search, `Space` pause, `←`/`→` seek, `+`/`-` volume, `N`/`P` track, `R` repeat, `Esc` close). Volume, repeat mode, and the last search are saved in `localStorage`.
 
-No añade dependencias npm ni necesita Python, el proyecto `radioYT` ni su `.venv`: Garlic incluye los ejecutables oficiales de `yt-dlp` para Windows y Linux en `vendor/yt-dlp/` y los empaqueta fuera del `app.asar`. `src/main/radioyt.js` inicia un servidor HTTP solo en `127.0.0.1:8751` que proxea el stream de audio —con soporte de `Range` para saltar dentro de la pista— y las miniaturas; se apaga al cerrar Garlic. La interfaz usa las variables de tema de Garlic y no tiene permisos de nodo: toda la comunicación va por el bridge `garlic.radioyt*`. Si se define `YTDLP_PATH`, se usa ese ejecutable en lugar del incluido.
+It adds no npm dependencies and needs neither Python, the `radioYT` project, nor its `.venv`: Garlic bundles the official `yt-dlp` executables for Windows and Linux in `vendor/yt-dlp/` and packages them outside `app.asar`. `src/main/radioyt.js` starts an HTTP server bound only to `127.0.0.1:8751` that proxies the audio stream —with `Range` support for seeking within a track— and the thumbnails; it shuts down when Garlic closes. The interface uses Garlic's theme variables and has no Node permissions: all communication goes through the `garlic.radioyt*` bridge. If `YTDLP_PATH` is set, that executable is used instead of the bundled one.
 
-Nota: Electron no reproduce HLS con el elemento `<audio>`. La resolución prueba varios clientes de yt-dlp para obtener URLs directas; las emisiones que solo ofrecen un manifiesto HLS (por ejemplo algunas radios en directo) muestran un aviso y deben abrirse con un reproductor HLS externo, como VLC.
+Note: Electron cannot play HLS with the `<audio>` element. The resolver tries several yt-dlp clients to obtain direct URLs; streams that only offer an HLS manifest (for example some live radio stations) show a warning and should be opened with an external HLS player such as VLC.
 
-## Compilación (Windows y Linux)
+## Build (Windows and Linux)
 
-Genera **ejecutables sueltos**, sin instalador, con `@electron/packager`:
+Produces **standalone executables**, with no installer, using `@electron/packager`:
 
 ```powershell
 npm install
-npm run package            # Windows x64 y Linux x64
-npm run package:win        # solo Windows x64
-npm run package:linux      # solo Linux x64
-node scripts\package.js linux arm64   # otra arquitectura
+npm run package            # Windows x64 and Linux x64
+npm run package:win        # Windows x64 only
+npm run package:linux      # Linux x64 only
+node scripts\package.js linux arm64   # another architecture
 ```
 
-Salida:
+Output:
 
 - `dist/Garlic-win32-x64/Garlic.exe`
-- `dist/Garlic-linux-x64/Garlic` (en Linux: `chmod +x Garlic`)
+- `dist/Garlic-linux-x64/Garlic` (on Linux: `chmod +x Garlic`)
 
-El `app.asar` incluye solo `src/`, `package.json`, `scripts/`, `LICENSE` y los ejecutables de `vendor/yt-dlp/` (estos últimos fuera del asar, en `resources/app.asar.unpacked/`, junto a su licencia). No incluye claves, paquetes `.clove`, Trenzas, tests ni el creador. La primera compilación descarga el binario de Electron de cada plataforma (~100 MB). Para distribuir, basta comprimir la carpeta correspondiente: RadioYT funciona sin instalar Python ni el proyecto `radioYT`. macOS no está configurado todavía.
+The `app.asar` includes only `src/`, `package.json`, `scripts/`, `LICENSE`, and the `vendor/yt-dlp/` executables (the latter outside the asar, in `resources/app.asar.unpacked/`, along with their license). It does not include keys, `.clove` packages, Braids, tests, or the creator. The first build downloads the Electron binary for each platform (~100 MB). To distribute, simply compress the corresponding folder: RadioYT works without installing Python or the `radioYT` project. macOS is not configured yet.
 
-## Paquetes `.clove`
+## `.clove` packages
 
-Un paquete es un ZIP con `manifest.json`, `signature.sig` y los archivos del paquete. El manifiesto incluye los hashes SHA-256 de todos los archivos y se firma con Ed25519.
+A package is a ZIP with `manifest.json`, `signature.sig`, and the package files. The manifest includes the SHA-256 hashes of every file and is signed with Ed25519.
 
 ```powershell
 npm run keygen
@@ -97,125 +101,118 @@ npm run pack -- examples/manifiesto manifiesto.clove keys/dev-private.pem
 npm run pack -- examples/lectura-limpia lectura-limpia.clove keys/dev-private.pem
 ```
 
-En Garlic:
+In Garlic:
 
-1. En **Menú**, elige **Añadir clave de firma** y selecciona `keys/dev-public.pem`.
-2. En **Menú**, elige **Instalar paquete .clove** y selecciona `manifiesto.clove` o `lectura-limpia.clove`.
-3. Revisa los permisos y confirma.
-4. Abre `clove://manifiesto/` en la barra de dirección.
+1. In **Menu**, choose **Add signing key** and select `keys/dev-public.pem`.
+2. In **Menu**, choose **Install .clove package** and select `manifiesto.clove` or `lectura-limpia.clove`.
+3. Review the permissions and confirm.
+4. Open `clove://manifiesto/` in the address bar.
 
-La revisión bloquea la instalación si la firma no es reconocida o si algún archivo no coincide con su hash. Las cápsulas sin permiso `network` no pueden hacer peticiones externas.
+The review blocks installation if the signature is unrecognized or if any file does not match its hash. Capsules without the `network` permission cannot make external requests.
 
-Los permisos conocidos son `network`, `peel:structure`, `read:dom` y `classify`. Un permiso desconocido bloquea la instalación. `read:dom` solo se aplica en los dientes declarados por el manifiesto: una cápsula sin ese permiso se abre con JavaScript desactivado; con el permiso se inyecta el bridge `garlicCapsule`, que el proceso principal vuelve a autorizar en cada lectura del DOM.
+The known permissions are `network`, `peel:structure`, `read:dom`, and `classify`. An unknown permission blocks installation. `read:dom` only applies in the cloves declared by the manifest: a capsule without that permission opens with JavaScript disabled; with the permission, the `garlicCapsule` bridge is injected, which the main process re-authorizes on every DOM read.
 
-## Trenza
+## Braid
 
-Trenza exporta un diente (pestañas, política, reglas y overrides) a un archivo `.trenza` cifrado con scrypt + AES-256-GCM. No usa red ni guarda la contraseña.
+Braid exports a clove (tabs, policy, rules, and overrides) to an encrypted `.trenza` file using scrypt + AES-256-GCM. It uses no network and never saves the password.
 
-1. Selecciona el diente activo.
-2. En **Menú**, elige **Exportar diente** y escribe una contraseña de al menos 8 caracteres.
-3. Guarda el archivo `.trenza`.
-4. En otro equipo, elige **Importar Trenza** en **Menú**, selecciona el archivo y escribe la contraseña.
+1. Select the active clove.
+2. In **Menu**, choose **Export clove** and enter a password of at least 8 characters.
+3. Save the `.trenza` file.
+4. On another machine, choose **Import Braid** in **Menu**, select the file, and enter the password.
 
-La importación fusiona los datos con el estado actual: no duplica pestañas por URL ni reglas por dominio. Una contraseña incorrecta o un archivo modificado se rechazan por la autenticación GCM.
+Import merges the data with the current state: it does not duplicate tabs by URL or rules by domain. An incorrect password or a modified file is rejected by GCM authentication.
 
-## Pelado por capas
+## Layered peeling
 
-El botón **0–3** de la barra superior aplica un nivel de pelado a la pestaña
-activa. Cada nivel hereda las restricciones del anterior y se puede quitar sin
-recargar: el proceso principal retira solo las hojas de estilo inyectadas con
-una clave propia y un script insertado antes de la página restaura los
-temporizadores y los medios al bajar de nivel.
+The **0–3** button in the top bar applies a peel level to the active tab. Each level inherits the restrictions of the previous one and can be removed without reloading: the main process removes only the stylesheets it injected with its own key, and a script inserted before the page restores timers and media when peeling back down.
 
-| Nivel | Qué limita |
+| Level | What it limits |
 |---|---|
-| 0 | Nada: página original. |
-| 1 | **CSS complejo:** animaciones, transiciones, filtros, sombras, gradientes, transformaciones, fuentes descargadas y banners publicitarios. |
-| 2 | **Animación JS:** se pausan vídeos y audio, se ocultan carruseles y canvas, y se bloquean temporizadores, `requestAnimationFrame` y eventos de movimiento. |
-| 3 | **Solo HTML + JS esencial:** se anula todo el CSS del autor (`all: revert`) y quedan el contenido semántico y los controles con su aspecto por defecto. |
+| 0 | Nothing: the original page. |
+| 1 | **Complex CSS:** animations, transitions, filters, shadows, gradients, transforms, downloaded fonts, and ad banners. |
+| 2 | **JS animation:** pauses video and audio, hides carousels and canvas, and blocks timers, `requestAnimationFrame`, and motion events. |
+| 3 | **Essential HTML + JS only:** all author CSS is neutralized (`all: revert`), leaving semantic content and controls with their default appearance. |
 
-El nivel se guarda por pestaña y se restaura al reiniciar. La barra de estado
-muestra siempre el nivel activo. El CSS del hook `peel:structure` de una cápsula
-se aplica como una capa adicional a partir del nivel 2 y también se retira al
-volver al 0.
+The level is saved per tab and restored on restart. The status bar always shows the active level. A capsule's `peel:structure` hook CSS is applied as an extra layer from level 2 onward and is also removed when returning to 0.
 
-## Reglas y restauración
+## Rules and restoration
 
-La opción **Reglas de clasificación** del menú **Menú** abre el editor de reglas y de overrides por dominio. Las reglas creadas allí se guardan como reglas de usuario y tienen prioridad sobre las predeterminadas. Cada regla, predeterminada o personalizada, se puede editar con `✎` o eliminar con `×`; **Restablecer** recupera las reglas predeterminadas y borra las de usuario junto con los overrides.
+The **Classification rules** option in the **Menu** menu opens the editor for rules and per-domain overrides. Rules created there are saved as user rules and take priority over the default rules. Every rule, default or custom, can be edited with `✎` or deleted with `×`; **Reset** restores the default rules and clears user rules and overrides.
 
-En **Dientes personalizados** se listan los dientes creados desde este panel. El botón `×` elimina uno de ellos: cierra sus pestañas y borra las reglas y overrides que apuntaban a ese diente. Los dientes del sistema no se pueden eliminar.
+**Custom cloves** lists cloves created from this panel. The `×` button deletes one: it closes its tabs and removes the rules and overrides pointing to that clove. System cloves cannot be deleted.
 
-Al arrancar se recuperan las pestañas guardadas en cada diente y se restaura la pestaña activa. Solo la pestaña visible mantiene un proceso de página: las demás quedan dormidas y se recargan al activarlas, conservando su dirección, título y nivel de pelado. Los identificadores se regeneran para no colisionar con la sesión anterior.
+On startup, saved tabs in each clove are restored along with the active tab. Only the visible tab keeps a page process: the rest are hibernated and reload when activated, preserving their address, title, and peel level. Identifiers are regenerated so they do not collide with the previous session.
 
-## Panel de pestañas
+## Tab panel
 
-El rail izquierdo con los dientes y las pestañas se puede retraer con el botón `⟨` de la barra superior, la flecha `⟩` del borde o `Ctrl+B`. Al retraerlo queda una tira estrecha, las vistas de página ocupan el espacio liberado y el estado se conserva al reiniciar.
+The left rail with cloves and tabs can be collapsed with the `⟨` button in the top bar, the `⟩` arrow at the edge, or `Ctrl+B`. When collapsed, a narrow strip remains, page views take the freed space, and the state is preserved on restart.
 
-## Explorador de archivos
+## File browser
 
-La opción **Explorador de archivos** del menú **Menú** abre un panel lateral para recorrer el equipo y abrir archivos en pestañas:
+The **File browser** option in the **Menu** menu opens a side panel for browsing the computer and opening files in tabs:
 
-- **Raíz:** unidades de Windows (`C:\`, `D:\`…) o `/` en Linux, más un acceso directo a la carpeta de inicio. El selector de la barra salta entre raíces.
-- **Navegación:** clic en una carpeta para entrar, botón `↑` para subir, `←`/`→` para recorrer el historial del panel y `Esc` para cerrarlo.
-- **Apertura:** selecciona un archivo y pulsa **Abrir** (o doble clic / `Enter`). Se abre como `file://` en una pestaña del diente **Sin clasificar**, porque un archivo local no tiene dominio.
-- **Formatos:** HTML, imágenes, PDF, vídeo, SVG y texto plano. Los ejecutables y scripts se rechazan con un mensaje visible; el panel nunca ejecuta un archivo.
-- **Límites:** la lista se ordena con carpetas primero y se limita a 2000 entradas para no bloquear la interfaz. Las rutas se resuelven en el proceso principal (`realpath`), por lo que la interfaz solo ve rutas absolutas reales y nunca recibe acceso directo a `fs`.
+- **Roots:** Windows drives (`C:\`, `D:\`…) or `/` on Linux, plus a shortcut to the home folder. The bar selector jumps between roots.
+- **Navigation:** click a folder to enter it, the `↑` button to go up, `←`/`→` to walk the panel history, and `Esc` to close it.
+- **Opening:** select a file and press **Open** (or double-click / `Enter`). It opens as `file://` in a tab in the **Unclassified** clove, because a local file has no domain.
+- **Formats:** HTML, images, PDF, video, SVG, and plain text. Executables and scripts are rejected with a visible message; the panel never executes a file.
+- **Limits:** the listing is sorted with folders first and capped at 2000 entries so the interface does not freeze. Paths are resolved in the main process (`realpath`), so the interface only sees real absolute paths and never gets direct `fs` access.
 
-Al abrir el panel se reduce el ancho de las vistas de pestaña, porque Electron las dibuja encima del DOM; al cerrarlo se restaura el área completa.
+Opening the panel reduces the width of tab views, because Electron draws them over the DOM; closing it restores the full area.
 
-Toda la lógica está en `src/main/files.js`; la interfaz usa los métodos `garlic.fsPanel()`, `garlic.fsRoots()`, `garlic.fsList()` y `garlic.fsOpen()` del bridge.
+All the logic lives in `src/main/files.js`; the interface uses the bridge methods `garlic.fsPanel()`, `garlic.fsRoots()`, `garlic.fsList()`, and `garlic.fsOpen()`.
 
-## Descargas
+## Downloads
 
-La opción **Descargas** del menú **Menú** abre un panel lateral con el historial de archivos descargados. `Ctrl+J` abre y cierra el mismo panel. Las descargas se guardan en la carpeta de descargas del sistema o en la carpeta elegida con **Carpeta**; si ya existe un archivo con el mismo nombre, Garlic añade `(1)`, `(2)`, etc., sin sobrescribirlo.
+The **Downloads** option in the **Menu** menu opens a side panel with the history of downloaded files. `Ctrl+J` opens and closes the same panel. Downloads are saved to the system downloads folder or to the folder chosen with **Folder**; if a file with the same name already exists, Garlic adds `(1)`, `(2)`, etc., without overwriting it.
 
-Cada entrada muestra nombre, estado, tamaño recibido y barra de progreso. Según el estado permiten **Pausar/Reanudar**, **Cancelar**, **Reintentar**, **Abrir**, **Ver** en la carpeta o **Quitar del historial**. **Limpiar** solo retira las descargas terminadas; nunca borra archivos del disco.
+Each entry shows name, status, bytes received, and a progress bar. Depending on the status, entries allow **Pause/Resume**, **Cancel**, **Retry**, **Open**, **View** in its folder, or **Remove from history**. **Clear** only removes finished downloads; it never deletes files from disk.
 
-El historial se guarda en `state.json` (máximo 100 entradas) y se captura en todas las sesiones del navegador, incluidas las cápsulas y los dientes personalizados. La lógica vive en `src/main/downloads.js`; la interfaz usa los métodos `garlic.downloadsPanel()`, `garlic.downloadsChooseDir()`, `garlic.downloadsOpen()` y sus compañeros del bridge.
+The history is saved in `state.json` (up to 100 entries) and is captured in all browser sessions, including capsules and custom cloves. The logic lives in `src/main/downloads.js`; the interface uses the bridge methods `garlic.downloadsPanel()`, `garlic.downloadsChooseDir()`, `garlic.downloadsOpen()` and their companions.
 
-## Estructura
+## Structure
 
 ```
-src/main/      estado, clasificación, bloqueo, pestañas, paquetes, permisos, Trenza, archivos, descargas, temas
-src/shared/    lector y escritor ZIP sin dependencias
-src/preload/   bridges seguro de la interfaz y de cápsulas
-src/ui/        interfaz mínima (barra, rail, revisión, reglas, explorador, descargas, paletas de tema)
-scripts/       generación de claves y empaquetado firmado
-tools/creador/ editor visual de páginas .clove y firmador (standalone)
-examples/      paquetes de ejemplo
-test/          comprobaciones automáticas y comprobación de arranque
+src/main/      state, classification, blocking, tabs, packages, permissions, Braid, files, downloads, themes, i18n
+src/shared/    dependency-free ZIP reader and writer
+src/preload/   secure bridges for the interface and capsules
+src/ui/        minimal interface (bar, rail, review, rules, browser, downloads, theme palettes)
+scripts/       key generation and signed packaging
+tools/creador/ visual editor for .clove pages and signer (standalone)
+examples/      example packages
+test/          automated checks and startup check
 ```
 
-## Decisiones
+## Decisions
 
-- **Dientes:** Social, Lectura, Trabajo y Sin clasificar. Cada uno con sesión y política propias.
-- **Clasificación:** reglas locales de dominio con motivo visible y override por dominio.
-- **Traslado:** mover una pestaña lleva la URL; la sesión permanece en su diente.
-- **Pelado:** tres capas acumulativas y reversibles. `Ctrl+Shift+P` avanza y
-  `Ctrl+Shift+O` retrocede; los botones `0`–`3` saltan a un nivel concreto.
-  Nivel 1 elimina el CSS complejo, nivel 2 detiene las animaciones y temporizadores
-  de JS, nivel 3 deja solo HTML con estilos por defecto y JS esencial.
-- **Bloqueo:** listas locales por diente; sin peticiones de red del navegador.
-- **`clove://`:** páginas locales autocontenidas; sin DNS. El protocolo se
-  registra también en cada sesión aislada de cápsula, no solo en la sesión
-  predeterminada.
-- **Nueva pestaña:** página de inicio con búsqueda en DuckDuckGo; la barra de dirección también busca cuando el texto no es una URL.
+- **Cloves:** Social, Reading, Work, and Unclassified. Each with its own session and policy.
+- **Classification:** local domain rules with a visible reason and a per-domain override.
+- **Transfer:** moving a tab carries the URL; the session stays in its clove.
+- **Peeling:** three cumulative, reversible layers. `Ctrl+Shift+P` advances and
+  `Ctrl+Shift+O` goes back; the `0`–`3` buttons jump to a specific level.
+  Level 1 removes complex CSS, level 2 stops JS animations and timers,
+  level 3 leaves only HTML with default styles and essential JS.
+- **Blocking:** local lists per clove; no browser network requests.
+- **`clove://`:** self-contained local pages; no DNS. The protocol is
+  registered in every isolated capsule session as well, not just the default
+  session.
+- **New tab:** start page with DuckDuckGo search; the address bar also searches when the text is not a URL.
 
-## Atajos
+## Shortcuts
 
-| Atajo | Acción |
+| Shortcut | Action |
 |---|---|
-| `Ctrl+1..4` | Cambiar de diente |
-| `Ctrl+Shift+1..4` | Mover la pestaña activa al diente |
-| `Ctrl+Shift+P` | Avanzar una capa de pelado |
-| `Ctrl+Shift+O` | Retroceder una capa de pelado |
-| `Ctrl+T` | Nueva pestaña |
-| `Ctrl+L` | Enfocar la barra de dirección |
-| `Ctrl+J` | Abrir/cerrar el panel de descargas |
-| `Ctrl+B` | Retraer/mostrar el panel de pestañas |
+| `Ctrl+1..4` | Switch clove |
+| `Ctrl+Shift+1..4` | Move the active tab to the clove |
+| `Ctrl+Shift+P` | Advance one peel layer |
+| `Ctrl+Shift+O` | Go back one peel layer |
+| `Ctrl+T` | New tab |
+| `Ctrl+L` | Focus the address bar |
+| `Ctrl+J` | Open/close the downloads panel |
+| `Ctrl+B` | Collapse/show the tab panel |
 
-## Fuera de alcance
+## Out of scope
 
-Sincronización en la nube, tienda de paquetes, actualizaciones automáticas, anonimato de red, red de pares, perfiles de identidad, temas y aprendizaje automático. Trenza sustituye la sincronización por un archivo cifrado que el usuario transporta manualmente.
+Cloud sync, a package store, automatic updates, network anonymity, a peer-to-peer network, identity profiles, machine learning, and theme learning. Braid replaces sync with an encrypted file that the user transports manually.
 
 MIT — Copyright (c) 2026 Garlic contributors.

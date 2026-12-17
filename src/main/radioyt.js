@@ -11,6 +11,7 @@ const http = require('node:http');
 const https = require('node:https');
 const path = require('node:path');
 const { execFile, execFileSync } = require('node:child_process');
+const { t } = require('./i18n');
 
 const DEFAULT_PORT = 8751;
 const CACHE_TTL_MS = 45 * 60 * 1000;
@@ -49,9 +50,9 @@ function stripAnsi(text) {
 function friendlyError(error, stderr) {
   const raw = stripAnsi(stderr || (error && error.stderr) || (error && error.message) || error);
   let message = raw.replace(/^(ERROR|Error):\s*/i, '');
-  if (!message) message = 'YouTube no respondió.';
-  if (error && error.code === 'ETIMEDOUT') message = 'Tiempo de espera agotado al contactar con YouTube.';
-  if (error && error.code === 'ENOENT') message = 'No se encontró yt-dlp.';
+  if (!message) message = t('YouTube no respondió.');
+  if (error && error.code === 'ETIMEDOUT') message = t('Tiempo de espera agotado al contactar con YouTube.');
+  if (error && error.code === 'ENOENT') message = t('No se encontró yt-dlp.');
   return message.slice(0, 400);
 }
 
@@ -105,7 +106,7 @@ function resolveYtDlp() {
   const onPath = which('yt-dlp');
   if (onPath) return { command: onPath, prefix: [], source: 'PATH' };
 
-  throw new Error('No se encontró el yt-dlp incluido en Garlic. Puedes definir YTDLP_PATH.');
+  throw new Error(t('No se encontró el yt-dlp incluido en Garlic. Puedes definir YTDLP_PATH.'));
 }
 
 function runYtDlp(args, timeout = 40000) {
@@ -122,13 +123,13 @@ function runYtDlp(args, timeout = 40000) {
         }
         const text = stripAnsi(stdout);
         if (!text) {
-          reject(new Error('YouTube no devolvió información.'));
+          reject(new Error(t('YouTube no devolvió información.')));
           return;
         }
         try {
           resolve(JSON.parse(text));
         } catch (_parseError) {
-          reject(new Error('La respuesta de YouTube no se pudo interpretar.'));
+          reject(new Error(t('La respuesta de YouTube no se pudo interpretar.')));
         }
       }
     );
@@ -168,7 +169,7 @@ function parseSearchEntries(info) {
 
     tracks.push({
       id,
-      title: String(entry.title || '(sin título)').trim(),
+      title: String(entry.title || t('(sin título)')).trim(),
       channel: String(entry.channel || entry.uploader || entry.creator || '').trim(),
       duration: Number.isFinite(duration) ? duration : null,
       thumbnail,
@@ -228,7 +229,7 @@ function normalizeHeaders(headers) {
 }
 
 async function resolve(id) {
-  if (!isValidVideoId(id)) throw new Error('ID de vídeo no válido.');
+  if (!isValidVideoId(id)) throw new Error(t('ID de vídeo no válido.'));
   const cached = cache.get(id);
   if (cached && cached.expiresAt > Date.now()) return cached.source;
 
@@ -249,7 +250,7 @@ async function resolve(id) {
     const entry = Array.isArray(info.entries) && info.entries.length ? info.entries[0] : info;
     const format = pickAudioFormat(entry);
     if (!format || !format.url) {
-      lastError = new Error('Este video solo ofrece un stream HLS, no compatible con el reproductor web. Abre la emisión con un reproductor HLS externo, como VLC.');
+      lastError = new Error(t('Este video solo ofrece un stream HLS, no compatible con el reproductor web. Abre la emisión con un reproductor HLS externo, como VLC.'));
       continue;
     }
 
@@ -268,7 +269,7 @@ async function resolve(id) {
     return source;
   }
 
-  throw lastError || new Error('No se pudo resolver el audio de este vídeo.');
+  throw lastError || new Error(t('No se pudo resolver el audio de este vídeo.'));
 }
 
 async function info(id) {
@@ -298,7 +299,7 @@ function sendText(res, status, text, type = 'text/plain; charset=utf-8') {
 
 function proxyAudio(source, request, response, redirects = 0) {
   if (redirects > 5) {
-    sendText(response, 502, 'Demasiadas redirecciones al buscar el audio.');
+    sendText(response, 502, t('Demasiadas redirecciones al buscar el audio.'));
     return;
   }
 
@@ -306,7 +307,7 @@ function proxyAudio(source, request, response, redirects = 0) {
   try {
     target = new URL(source.url);
   } catch (_error) {
-    sendText(response, 502, 'La URL de audio no es válida.');
+    sendText(response, 502, t('La URL de audio no es válida.'));
     return;
   }
 
@@ -337,7 +338,7 @@ function proxyAudio(source, request, response, redirects = 0) {
       }
       if (status >= 400) {
         incoming.resume();
-        sendText(response, 502, 'YouTube no permitió reproducir este audio.');
+        sendText(response, 502, t('YouTube no permitió reproducir este audio.'));
         return;
       }
 
@@ -358,7 +359,7 @@ function proxyAudio(source, request, response, redirects = 0) {
   );
 
   upstream.on('error', (error) => {
-    if (!response.headersSent) sendText(response, 502, `No se pudo obtener el audio: ${friendlyError(error)}`);
+    if (!response.headersSent) sendText(response, 502, t('No se pudo obtener el audio: {error}', { error: friendlyError(error) }));
     else response.destroy();
   });
   request.on('aborted', () => upstream.destroy());
@@ -373,7 +374,7 @@ function serveThumbnail(request, response, id) {
   const upstream = https.get(target, { headers: { 'user-agent': USER_AGENT } }, (incoming) => {
     if (incoming.statusCode !== 200 || request.method === 'HEAD') {
       incoming.resume();
-      if (!response.headersSent) sendText(response, 404, 'Sin miniatura');
+      if (!response.headersSent) sendText(response, 404, t('Sin miniatura'));
       else response.end();
       return;
     }
@@ -384,7 +385,7 @@ function serveThumbnail(request, response, id) {
     incoming.pipe(response);
     incoming.on('error', () => response.destroy());
   });
-  upstream.on('error', () => sendText(response, 404, 'Sin miniatura'));
+  upstream.on('error', () => sendText(response, 404, t('Sin miniatura')));
   request.on('aborted', () => upstream.destroy());
 }
 
@@ -393,11 +394,11 @@ async function handleRequest(request, response) {
   try {
     url = new URL(request.url || '/', 'http://127.0.0.1');
   } catch (_error) {
-    sendText(response, 400, 'Petición no válida');
+    sendText(response, 400, t('Petición no válida'));
     return;
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    sendText(response, 405, 'Método no permitido');
+    sendText(response, 405, t('Método no permitido'));
     return;
   }
 
@@ -408,13 +409,13 @@ async function handleRequest(request, response) {
   }
 
   if (url.pathname !== '/stream' && url.pathname !== '/thumb') {
-    sendText(response, 404, 'No encontrado');
+    sendText(response, 404, t('No encontrado'));
     return;
   }
 
   const id = String(url.searchParams.get('id') || '');
   if (!isValidVideoId(id)) {
-    sendText(response, 400, 'ID de vídeo no válido');
+    sendText(response, 400, t('ID de vídeo no válido'));
     return;
   }
 
@@ -433,7 +434,7 @@ function ensureServer(options = {}) {
 
   const requested = options.port === undefined ? DEFAULT_PORT : Number(options.port);
   if (!Number.isInteger(requested) || requested < 0 || requested > 65535) {
-    return Promise.resolve({ ok: false, error: 'Puerto no válido para el servidor de RadioYT.' });
+    return Promise.resolve({ ok: false, error: t('Puerto no válido para el servidor de RadioYT.') });
   }
 
   server = http.createServer((request, response) => {
@@ -445,7 +446,7 @@ function ensureServer(options = {}) {
   return new Promise((resolvePromise) => {
     const onError = (error) => {
       server = null;
-      resolvePromise({ ok: false, error: `No se pudo iniciar RadioYT: ${friendlyError(error)}` });
+      resolvePromise({ ok: false, error: t('No se pudo iniciar RadioYT: {error}', { error: friendlyError(error) }) });
     };
     server.once('error', onError);
     server.listen(requested, '127.0.0.1', () => {

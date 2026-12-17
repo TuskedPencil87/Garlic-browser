@@ -13,6 +13,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { app, dialog, shell } = require('electron');
+const { t } = require('./i18n');
 
 const MAX_RECORDS = 100;
 const STATUSES = new Set(['downloading', 'paused', 'completed', 'cancelled', 'interrupted']);
@@ -147,7 +148,7 @@ class DownloadManager {
       item.setSavePath(savePath);
     } catch (error) {
       event.preventDefault();
-      this.state.status = `descarga cancelada: ${error.message}`;
+      this.state.status = t('descarga cancelada: {error}', { error: t(error.message) });
       this.notify();
       return;
     }
@@ -171,7 +172,7 @@ class DownloadManager {
     this.active.set(id, { item, webContents, savePath });
     this.records().unshift(record);
     this.trim();
-    this.state.status = `descargando: ${record.name}`;
+    this.state.status = t('descargando: {name}', { name: record.name });
     this.save();
     this.notify();
 
@@ -211,11 +212,11 @@ class DownloadManager {
     record.finishedAt = Date.now();
 
     const labels = {
-      completed: `descarga completada: ${record.name}`,
-      cancelled: `descarga cancelada: ${record.name}`,
-      interrupted: `descarga interrumpida: ${record.name}`,
-      downloading: `descarga finalizada: ${record.name}`,
-      paused: `descarga pausada: ${record.name}`
+      completed: t('descarga completada: {name}', { name: record.name }),
+      cancelled: t('descarga cancelada: {name}', { name: record.name }),
+      interrupted: t('descarga interrumpida: {name}', { name: record.name }),
+      downloading: t('descarga finalizada: {name}', { name: record.name }),
+      paused: t('descarga pausada: {name}', { name: record.name })
     };
     this.state.status = labels[record.status];
     this.save();
@@ -243,7 +244,7 @@ class DownloadManager {
 
   remove(id) {
     if (!this.drop(id)) return false;
-    this.state.status = 'descarga quitada del historial';
+    this.state.status = t('descarga quitada del historial');
     this.save();
     this.notify();
     return true;
@@ -260,8 +261,8 @@ class DownloadManager {
     }
     this.state.downloads = active;
     this.state.status = removed.length
-      ? `historial limitado a ${active.length} descarga(s) activa(s)`
-      : 'no hay descargas terminadas para limpiar';
+      ? t('historial limitado a {count} descarga(s) activa(s)', { count: active.length })
+      : t('no hay descargas terminadas para limpiar');
     this.save();
     this.notify();
     return removed.length;
@@ -275,7 +276,7 @@ class DownloadManager {
       entry.item.cancel();
     } catch {}
     record.status = 'cancelled';
-    this.state.status = `cancelando descarga: ${record.name}`;
+    this.state.status = t('cancelando descarga: {name}', { name: record.name });
     this.notify();
     return true;
   }
@@ -289,14 +290,14 @@ class DownloadManager {
       if (entry.item.isPaused && entry.item.isPaused()) {
         entry.item.resume();
         record.status = 'downloading';
-        this.state.status = `descarga reanudada: ${record.name}`;
+        this.state.status = t('descarga reanudada: {name}', { name: record.name });
       } else {
         entry.item.pause();
         record.status = 'paused';
-        this.state.status = `descarga pausada: ${record.name}`;
+        this.state.status = t('descarga pausada: {name}', { name: record.name });
       }
     } catch (error) {
-      this.state.status = `no se pudo cambiar la descarga: ${error.message}`;
+      this.state.status = t('no se pudo cambiar la descarga: {error}', { error: t(error.message) });
     }
     this.save();
     this.notify();
@@ -316,7 +317,7 @@ class DownloadManager {
           record.finishedAt = null;
           record.startedAt = Date.now();
           this.reserved.add(path.resolve(record.file));
-          this.state.status = `reintentando descarga: ${record.name}`;
+          this.state.status = t('reintentando descarga: {name}', { name: record.name });
           this.save();
           this.notify();
           return true;
@@ -328,7 +329,7 @@ class DownloadManager {
       ? entry.webContents
       : null;
     if (!record.url || !webContents) {
-      this.state.status = 'no se puede reintentar esa descarga';
+      this.state.status = t('no se puede reintentar esa descarga');
       this.notify();
       return false;
     }
@@ -336,7 +337,7 @@ class DownloadManager {
     const url = record.url;
     this.drop(id);
     webContents.downloadURL(url);
-    this.state.status = `reintentando descarga: ${record.name}`;
+    this.state.status = t('reintentando descarga: {name}', { name: record.name });
     this.save();
     this.notify();
     return true;
@@ -344,23 +345,23 @@ class DownloadManager {
 
   async chooseDir() {
     if (!dialog || typeof dialog.showOpenDialog !== 'function') {
-      this.state.status = 'no se pudo abrir el selector de carpeta';
+      this.state.status = t('no se pudo abrir el selector de carpeta');
       this.notify();
       return false;
     }
 
     try {
       const result = await dialog.showOpenDialog(this.getWindow(), {
-        title: 'Carpeta de descargas',
+        title: t('Carpeta de descargas'),
         properties: ['openDirectory', 'createDirectory']
       });
       if (result.canceled || !result.filePaths || !result.filePaths.length) return false;
       const chosen = result.filePaths[0];
-      if (!fs.statSync(chosen).isDirectory()) throw new Error('la ruta no es una carpeta');
+      if (!fs.statSync(chosen).isDirectory()) throw new Error(t('la ruta no es una carpeta'));
       this.state.downloadDir = fs.realpathSync(chosen);
-      this.state.status = `carpeta de descargas: ${this.state.downloadDir}`;
+      this.state.status = t('carpeta de descargas: {path}', { path: this.state.downloadDir });
     } catch (error) {
-      this.state.status = `no se pudo cambiar la carpeta: ${error.message}`;
+      this.state.status = t('no se pudo cambiar la carpeta: {error}', { error: t(error.message) });
     }
     this.save();
     this.notify();
@@ -371,18 +372,20 @@ class DownloadManager {
     const record = this.find(id);
     if (!record) return false;
     if (!fs.existsSync(record.file)) {
-      this.state.status = `archivo no encontrado: ${record.name}`;
+      this.state.status = t('archivo no encontrado: {name}', { name: record.name });
       this.notify();
       return false;
     }
+    let opened = false;
     try {
       const error = await shell.openPath(record.file);
-      this.state.status = error ? `no se pudo abrir: ${error}` : `archivo abierto: ${record.name}`;
+      opened = !error;
+      this.state.status = error ? t('no se pudo abrir: {error}', { error }) : t('archivo abierto: {name}', { name: record.name });
     } catch (error) {
-      this.state.status = `no se pudo abrir: ${error.message}`;
+      this.state.status = t('no se pudo abrir: {error}', { error: t(error.message) });
     }
     this.notify();
-    return !/^no se pudo/.test(this.state.status);
+    return opened;
   }
 
   show(id) {
@@ -390,9 +393,9 @@ class DownloadManager {
     if (!record) return false;
     try {
       shell.showItemInFolder(record.file);
-      this.state.status = `mostrando en carpeta: ${record.name}`;
+      this.state.status = t('mostrando en carpeta: {name}', { name: record.name });
     } catch (error) {
-      this.state.status = `no se pudo mostrar la carpeta: ${error.message}`;
+      this.state.status = t('no se pudo mostrar la carpeta: {error}', { error: t(error.message) });
     }
     this.notify();
     return true;

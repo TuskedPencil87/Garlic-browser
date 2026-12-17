@@ -36,7 +36,9 @@ try {
 
   const manager = createPackageManager(root);
   const beforeKey = manager.inspectFile(output);
-  assert.ok(beforeKey.errors.some((error) => error.includes('firma no reconocida')));
+  assert.ok(beforeKey.errors.some((error) => (
+    error.includes('firma no reconocida') || error.includes('unrecognized signature')
+  )));
 
   manager.addKey(fs.readFileSync(publicPath, 'utf8'), 'Clave de prueba');
   const afterKey = manager.inspectFile(output);

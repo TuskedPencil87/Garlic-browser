@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,37 +11,37 @@
 <body>
   <header id="topbar">
     <div class="brand"><img class="brand-icon" src="assets/garlic.svg" alt="" width="22" height="22"><span>Garlic</span></div>
-    <button id="rail-toggle" title="Ocultar panel de pestañas (Ctrl+B)" aria-label="Ocultar panel de pestañas">⟨</button>
+    <button id="rail-toggle" data-i18n-title="Ocultar panel de pestañas (Ctrl+B)" data-i18n-aria="Ocultar panel de pestañas" title="Hide tab panel (Ctrl+B)" aria-label="Hide tab panel">⟨</button>
     <div class="nav">
-      <button id="back" title="Atrás">←</button>
-      <button id="forward" title="Adelante">→</button>
-      <button id="reload" title="Recargar">⟳</button>
-      <button id="newtab" title="Nueva pestaña">+</button>
-      <button id="menu" title="Instalar, claves, reglas, archivos, descargas, RadioYT y Trenza" aria-haspopup="menu">Menú <span id="downloads-badge" class="badge hidden"></span></button>
+      <button id="back" data-i18n-title="Atrás" title="Back">←</button>
+      <button id="forward" data-i18n-title="Adelante" title="Forward">→</button>
+      <button id="reload" data-i18n-title="Recargar" title="Reload">⟳</button>
+      <button id="newtab" data-i18n-title="Nueva pestaña" title="New tab">+</button>
+      <button id="menu" data-i18n-title="Instalar, claves, reglas, archivos, descargas, RadioYT y Trenza" title="Install, keys, rules, files, downloads, RadioYT and Braid" aria-haspopup="menu"><span data-i18n="Menú">Menú</span> <span id="downloads-badge" class="badge hidden"></span></button>
     </div>
-    <input id="address" type="text" spellcheck="false" placeholder="Dirección">
-    <div class="peel" title="Capas de pelado (Ctrl+Shift+P avanza, Ctrl+Shift+O retrocede)">
-      <button data-peel="0" class="active" title="Original">0</button>
-      <button data-peel="1" title="Sin CSS complejo">1</button>
-      <button data-peel="2" title="Sin animación JS">2</button>
-      <button data-peel="3" title="Solo HTML y JS esencial">3</button>
+    <input id="address" type="text" spellcheck="false" data-i18n-placeholder="Dirección" placeholder="Address">
+    <div class="peel" data-i18n-title="Capas de pelado (Ctrl+Shift+P avanza, Ctrl+Shift+O retrocede)" title="Peel layers (Ctrl+Shift+P forward, Ctrl+Shift+O back)">
+      <button data-peel="0" class="active" data-i18n-title="Original" title="Original">0</button>
+      <button data-peel="1" data-i18n-title="Sin CSS complejo" title="No complex CSS">1</button>
+      <button data-peel="2" data-i18n-title="Sin animación JS" title="No JS animation">2</button>
+      <button data-peel="3" data-i18n-title="Solo HTML y JS esencial" title="Essential HTML and JS only">3</button>
     </div>
     <div class="window-controls">
-      <button id="min" title="Minimizar">—</button>
-      <button id="max" title="Maximizar">□</button>
-      <button id="close" title="Cerrar">×</button>
+      <button id="min" data-i18n-title="Minimizar" title="Minimize">—</button>
+      <button id="max" data-i18n-title="Maximizar" title="Maximize">□</button>
+      <button id="close" data-i18n-title="Cerrar" title="Close">×</button>
     </div>
   </header>
 
   <div id="body">
     <aside id="rail"></aside>
-    <button id="rail-expand" class="hidden" title="Mostrar panel de pestañas (Ctrl+B)" aria-label="Mostrar panel de pestañas">⟩</button>
+    <button id="rail-expand" class="hidden" data-i18n-title="Mostrar panel de pestañas (Ctrl+B)" data-i18n-aria="Mostrar panel de pestañas" title="Show tab panel (Ctrl+B)" aria-label="Show tab panel">⟩</button>
     <main id="stage"></main>
   </div>
 
   <footer id="statusbar">
     <span id="reason"></span>
-    <span id="peel-info" title="Nivel de pelado actual"></span>
+    <span id="peel-info" data-i18n-title="Nivel de pelado actual" title="Current peel level"></span>
     <span id="blocked"></span>
   </footer>
 
@@ -52,39 +52,39 @@
       <label id="modal-input-label" class="hidden" for="modal-input"></label>
       <input id="modal-input" class="hidden" type="password" autocomplete="off" spellcheck="false">
       <div class="actions">
-        <button id="modal-cancel">Cancelar</button>
-        <button id="modal-confirm">Confirmar</button>
+        <button id="modal-cancel" data-i18n="Cancelar">Cancel</button>
+        <button id="modal-confirm" data-i18n="Confirmar">Confirm</button>
       </div>
     </div>
   </div>
 
   <div id="panel" class="hidden">
     <div class="dialog wide">
-      <h2>Reglas de clasificación</h2>
+      <h2 data-i18n="Reglas de clasificación">Classification rules</h2>
       <div class="panel-columns">
         <section>
-          <h3>Reglas vigentes</h3>
+          <h3 data-i18n="Reglas vigentes">Active rules</h3>
           <div id="rules-list" class="list"></div>
           <form id="rule-form" class="rule-form">
-            <input id="rule-domain" type="text" placeholder="URL o dominio (ejemplo.org)" spellcheck="false">
+            <input id="rule-domain" type="text" data-i18n-placeholder="URL o dominio (ejemplo.org)" placeholder="URL or domain (example.org)" spellcheck="false">
             <select id="rule-clove"></select>
-            <button type="submit">Añadir</button>
+            <button type="submit" data-i18n="Añadir">Add</button>
           </form>
           <form id="clove-form" class="rule-form clove-form">
-            <input id="clove-name" type="text" placeholder="Nuevo diente personalizado" spellcheck="false" maxlength="40">
-            <button type="submit">Crear diente</button>
+            <input id="clove-name" type="text" data-i18n-placeholder="Nuevo diente personalizado" placeholder="New custom clove" spellcheck="false" maxlength="40">
+            <button type="submit" data-i18n="Crear diente">Create clove</button>
           </form>
-          <h3 class="clove-list-title">Dientes personalizados</h3>
+          <h3 class="clove-list-title" data-i18n="Dientes personalizados">Custom cloves</h3>
           <div id="cloves-list" class="list compact"></div>
         </section>
         <section>
-          <h3>Overrides de dominio</h3>
+          <h3 data-i18n="Overrides de dominio">Domain overrides</h3>
           <div id="overrides-list" class="list"></div>
         </section>
       </div>
       <div class="actions">
-        <button id="rules-reset" title="Recupera las reglas predeterminadas y borra reglas de usuario y overrides">Restablecer</button>
-        <button id="panel-close">Cerrar</button>
+        <button id="rules-reset" data-i18n-title="Recupera las reglas predeterminadas y borra reglas de usuario y overrides" data-i18n="Restablecer" title="Restores default rules and clears user rules and overrides">Reset</button>
+        <button id="panel-close" data-i18n="Cerrar">Close</button>
       </div>
     </div>
   </div>
@@ -92,20 +92,20 @@
   <div id="files-panel" class="hidden">
     <div class="files-inner">
       <div class="files-head">
-        <strong>Archivos del equipo</strong>
-        <button id="files-close" title="Cerrar panel">×</button>
+        <strong data-i18n="Archivos del equipo">Computer files</strong>
+        <button id="files-close" data-i18n-title="Cerrar panel" title="Close panel">×</button>
       </div>
       <div class="files-toolbar">
-        <button id="files-back" title="Atrás en el explorador">←</button>
-        <button id="files-forward" title="Adelante en el explorador">→</button>
-        <button id="files-up" title="Carpeta superior">↑</button>
-        <select id="files-roots" title="Unidades y carpetas de inicio" aria-label="Unidades"></select>
+        <button id="files-back" data-i18n-title="Atrás en el explorador" title="Back in file browser">←</button>
+        <button id="files-forward" data-i18n-title="Adelante en el explorador" title="Forward in file browser">→</button>
+        <button id="files-up" data-i18n-title="Carpeta superior" title="Parent folder">↑</button>
+        <select id="files-roots" data-i18n-title="Unidades y carpetas de inicio" data-i18n-aria="Unidades" title="Drives and home folders" aria-label="Drives"></select>
       </div>
       <div id="files-path" class="files-path"></div>
-      <div id="files-list" class="files-list" role="listbox" aria-label="Archivos y carpetas"></div>
+      <div id="files-list" class="files-list" role="listbox" data-i18n-aria="Archivos y carpetas" aria-label="Files and folders"></div>
       <div class="files-foot">
         <span id="files-info"></span>
-        <button id="files-open" title="Abrir el archivo seleccionado">Abrir</button>
+        <button id="files-open" data-i18n-title="Abrir el archivo seleccionado" data-i18n="Abrir" title="Open selected file">Open</button>
       </div>
     </div>
   </div>
@@ -113,23 +113,23 @@
   <div id="downloads-panel" class="hidden">
     <div class="downloads-inner">
       <div class="downloads-head">
-        <strong>Descargas</strong>
-        <button id="downloads-close" title="Cerrar panel">×</button>
+        <strong data-i18n="Descargas">Downloads</strong>
+        <button id="downloads-close" data-i18n-title="Cerrar panel" title="Close panel">×</button>
       </div>
       <div class="downloads-toolbar">
-        <span id="downloads-dir" class="downloads-dir" title="Carpeta donde se guardan las descargas"></span>
-        <button id="downloads-choose" title="Elegir otra carpeta de descargas">Carpeta</button>
-        <button id="downloads-clear" title="Quitar del historial las descargas terminadas">Limpiar</button>
+        <span id="downloads-dir" class="downloads-dir" data-i18n-title="Carpeta donde se guardan las descargas" title="Folder where downloads are saved"></span>
+        <button id="downloads-choose" data-i18n-title="Elegir otra carpeta de descargas" data-i18n="Carpeta" title="Choose another downloads folder">Folder</button>
+        <button id="downloads-clear" data-i18n-title="Quitar del historial las descargas terminadas" data-i18n="Limpiar" title="Remove finished downloads from history">Clear</button>
       </div>
-      <div id="downloads-list" class="downloads-list" role="listbox" aria-label="Descargas"></div>
+      <div id="downloads-list" class="downloads-list" role="listbox" data-i18n-aria="Descargas" aria-label="Downloads"></div>
       <div class="downloads-foot">
         <span id="downloads-info"></span>
-        <button id="downloads-retry" title="Reintentar la descarga seleccionada">Reintentar</button>
-        <button id="downloads-pause" title="Pausar o reanudar la descarga seleccionada">Pausar</button>
-        <button id="downloads-cancel" title="Cancelar la descarga seleccionada">Cancelar</button>
-        <button id="downloads-show" title="Mostrar el archivo en su carpeta">Ver</button>
-        <button id="downloads-open" title="Abrir el archivo descargado">Abrir</button>
-        <button id="downloads-remove" title="Quitar del historial">×</button>
+        <button id="downloads-retry" data-i18n-title="Reintentar la descarga seleccionada" data-i18n="Reintentar" title="Retry selected download">Retry</button>
+        <button id="downloads-pause" data-i18n-title="Pausar o reanudar la descarga seleccionada" data-i18n="Pausar" title="Pause or resume selected download">Pause</button>
+        <button id="downloads-cancel" data-i18n-title="Cancelar la descarga seleccionada" data-i18n="Cancelar" title="Cancel selected download">Cancel</button>
+        <button id="downloads-show" data-i18n-title="Mostrar el archivo en su carpeta" data-i18n="Ver" title="Show file in folder">View</button>
+        <button id="downloads-open" data-i18n-title="Abrir el archivo descargado" data-i18n="Abrir" title="Open downloaded file">Open</button>
+        <button id="downloads-remove" data-i18n-title="Quitar del historial" title="Remove from history">×</button>
       </div>
     </div>
   </div>
@@ -138,34 +138,34 @@
     <div class="radioyt-inner">
       <div class="radioyt-head">
         <strong>RadioYT</strong>
-        <span id="radioyt-engine" class="radioyt-engine" title="Motor de búsqueda"></span>
-        <button id="radioyt-close" title="Cerrar panel">×</button>
+        <span id="radioyt-engine" class="radioyt-engine" data-i18n-title="Motor de búsqueda" title="Search engine"></span>
+        <button id="radioyt-close" data-i18n-title="Cerrar panel" title="Close panel">×</button>
       </div>
       <form id="radioyt-search-form" class="radioyt-search">
-        <input id="radioyt-query" type="search" placeholder="Buscar música en YouTube" spellcheck="false" aria-label="Buscar música">
-        <button type="submit">Buscar</button>
+        <input id="radioyt-query" type="search" data-i18n-placeholder="Buscar música en YouTube" data-i18n-aria="Buscar música" placeholder="Search music on YouTube" aria-label="Search music" spellcheck="false">
+        <button type="submit" data-i18n="Buscar">Search</button>
       </form>
-      <div id="radioyt-status" class="radioyt-status">Selecciona un resultado y pulsa ▶ para escuchar solo el audio.</div>
-      <div id="radioyt-results" class="radioyt-list" role="listbox" aria-label="Resultados de YouTube"></div>
+      <div id="radioyt-status" class="radioyt-status" data-i18n="Selecciona un resultado y pulsa ▶ para escuchar solo el audio.">Select a result and press ▶ to play audio only.</div>
+      <div id="radioyt-results" class="radioyt-list" role="listbox" data-i18n-aria="Resultados de YouTube" aria-label="YouTube results"></div>
       <div class="radioyt-player">
         <div class="radioyt-now">
           <img id="radioyt-art" alt="" width="38" height="38">
           <div class="radioyt-now-text">
-            <strong id="radioyt-title">Nada en reproducción</strong>
+            <strong id="radioyt-title" data-i18n="Nada en reproducción">Nothing playing</strong>
             <span id="radioyt-channel"></span>
           </div>
         </div>
         <div class="radioyt-progress">
           <span id="radioyt-current">0:00</span>
-          <input id="radioyt-seek" type="range" min="0" max="1000" value="0" aria-label="Posición de la pista">
+          <input id="radioyt-seek" type="range" min="0" max="1000" value="0" data-i18n-aria="Posición de la pista" aria-label="Track position">
           <span id="radioyt-duration">0:00</span>
         </div>
         <div class="radioyt-controls">
-          <button id="radioyt-prev" title="Pista anterior (P)">⏮</button>
-          <button id="radioyt-play" class="radioyt-play" title="Reproducir o pausar el tema seleccionado (Espacio)">▶</button>
-          <button id="radioyt-next" title="Pista siguiente (N)">⏭</button>
-          <button id="radioyt-repeat" title="Repetición: desactivada">↻</button>
-          <input id="radioyt-volume" type="range" min="0" max="100" value="80" aria-label="Volumen">
+          <button id="radioyt-prev" data-i18n-title="Pista anterior (P)" title="Previous track (P)">⏮</button>
+          <button id="radioyt-play" class="radioyt-play" data-i18n-title="Reproducir o pausar el tema seleccionado (Espacio)" title="Play or pause the selected track (Space)">▶</button>
+          <button id="radioyt-next" data-i18n-title="Pista siguiente (N)" title="Next track (N)">⏭</button>
+          <button id="radioyt-repeat" data-i18n-title="Repetición: desactivada" title="Repeat: off">↻</button>
+          <input id="radioyt-volume" type="range" min="0" max="100" value="80" data-i18n-aria="Volumen" aria-label="Volume">
           <span id="radioyt-volume-label">80%</span>
         </div>
       </div>

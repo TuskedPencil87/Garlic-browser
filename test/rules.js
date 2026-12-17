@@ -7,7 +7,7 @@ const { DEFAULT_RULES } = require('../src/main/config');
 
 assert.equal(cleanDomain('https://www.Ejemplo.ORG/ruta?q=1'), 'ejemplo.org');
 assert.equal(cleanDomain('*.interno.test'), '*.interno.test');
-assert.throws(() => cleanDomain('no válido'), /no válido/);
+assert.throws(() => cleanDomain('no válido'), /no válido|invalid domain|invalid/i);
 
 const state = {
   overrides: {},
@@ -22,6 +22,6 @@ const state = {
 assert.equal(classify('https://ejemplo.org/x', state).clove, 'trabajo');
 assert.equal(classify('https://instagram.com/x', state).clove, 'social');
 assert.equal(cleanClove('lectura', state), 'lectura');
-assert.throws(() => cleanClove('desconocido', state), /no válido/);
+assert.throws(() => cleanClove('desconocido', state), /no válido|invalid clove|invalid/i);
 
 console.log('rules OK');
