@@ -6,3 +6,9 @@ keys/
 *.trenza
 *.log
 .DS_Store
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+._tmp*

@@ -15,7 +15,7 @@ const { pathToFileURL } = require('node:url');
 
 const MAX_ENTRIES = 2000;
 
-// Solo se abren formatos que Chromium puede mostrar. Los ejecutables y
+// Solo se abren formatos que Electron puede mostrar. Los ejecutables y
 // secuencias de comandos quedan fuera incluso si el usuario hace doble clic.
 const OPENABLE = new Set([
   '.html', '.htm', '.xhtml', '.svg',

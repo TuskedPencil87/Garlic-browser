@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, session } = require('electron');
 const trenza = require('./trenza');
 const { allows } = require('./permissions');
 const { cleanDomain, cleanClove, cleanCloveName, createCloveId, validCloveIds } = require('./validation');
@@ -14,8 +14,10 @@ const { setupBlocking } = require('./blocking');
 const { createPackageManager } = require('./packages');
 const files = require('./files');
 const { DownloadManager } = require('./downloads');
+const radioyt = require('./radioyt');
 const BrowserManager = require('./browser');
 const peel = require('./peel');
+const { THEMES, isTheme, themeLabel } = require('./themes');
 
 // Windows usa el nombre y el AppUserModelID para agrupar la aplicación en el
 // administrador de tareas, la barra de tareas y las notificaciones. Se fijan
@@ -56,7 +58,7 @@ let win = null;
 // Paneles que se dibujan sobre el área de las pestañas. Las vistas nativas
 // (WebContentsView) se pintan encima del DOM, hay que apartarlas mientras haya
 // un panel abierto o el diálogo queda detrás de la página.
-const overlays = { files: false, downloads: false, rules: false, review: false };
+const overlays = { files: false, downloads: false, radioyt: false, rules: false, review: false };
 let manager = null;
 let state = null;
 let packages = null;
@@ -81,7 +83,7 @@ function geometry() {
 
   // El explorador de archivos ocupa el lateral derecho; basta con estrechar
   // la vista para que no quede encima del panel.
-  const panelOpen = overlays.files || overlays.downloads;
+  const panelOpen = overlays.files || overlays.downloads || overlays.radioyt;
   const panelWidth = panelOpen ? Math.min(FILES_PANEL_WIDTH, Math.round(bounds.width * 0.48)) : 0;
   return {
     x: rail,
@@ -120,6 +122,8 @@ function snapshot() {
     activeTab: active ? active.tab.id : null,
     activeUrl: active ? active.tab.url : '',
     railCollapsed: Boolean(state.railCollapsed),
+    theme: state.theme,
+    themes: THEMES,
     cloves,
     tabs,
     classification: active ? classify(active.tab.url, state) : null,
@@ -153,6 +157,29 @@ function sendMenuAction(action) {
   win.webContents.send('menu:action', action);
 }
 
+function resolveTheme(theme) {
+  if (theme === 'system') return nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+  return theme === 'dark' || theme === 'sepia' ? theme : 'light';
+}
+
+function backgroundColorFor(theme) {
+  const resolved = resolveTheme(theme);
+  if (resolved === 'dark') return '#1b1f1b';
+  if (resolved === 'sepia') return '#f2e5c9';
+  return '#f4f1ea';
+}
+
+function setTheme(theme) {
+  if (!isTheme(theme)) return false;
+  state.theme = theme;
+  if (manager) manager.setTheme(theme);
+  if (win && !win.isDestroyed()) win.setBackgroundColor(backgroundColorFor(theme));
+  state.status = `tema: ${themeLabel(theme).toLowerCase()}`;
+  stateStore.saveState();
+  pushState();
+  return true;
+}
+
 function appMenuTemplate() {
   const activeDownloads = (state.downloads || []).filter((item) => (
     item && (item.status === 'downloading' || item.status === 'paused')
@@ -170,11 +197,21 @@ function appMenuTemplate() {
         click: () => addActivePageToClove(clove.id)
       }))
     },
+    {
+      label: 'Tema',
+      submenu: THEMES.map((theme) => ({
+        label: theme.label,
+        type: 'radio',
+        checked: state.theme === theme.id,
+        click: () => setTheme(theme.id)
+      }))
+    },
     { label: 'Explorador de archivos…', click: () => sendMenuAction('files') },
     {
       label: activeDownloads ? `Descargas (${activeDownloads})…` : 'Descargas…',
       click: () => sendMenuAction('downloads')
     },
+    { label: 'RadioYT…', click: () => sendMenuAction('radioyt') },
     { type: 'separator' },
     { label: 'Exportar diente…', click: () => sendMenuAction('export') },
     { label: 'Importar Trenza…', click: () => sendMenuAction('import') }
@@ -378,7 +415,7 @@ function createWindow() {
     minHeight: 600,
     title: APP_NAME,
     frame: false,
-    backgroundColor: '#f4f1ea',
+    backgroundColor: backgroundColorFor(state.theme),
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     webPreferences: {
       preload: PRELOAD_PATH,
@@ -397,6 +434,7 @@ function createWindow() {
   manager.capsulePreload = CAPSULE_PRELOAD_PATH;
   manager.pagePreload = PAGE_PRELOAD_PATH;
   manager.cloveProtocolHandler = cloveRequest;
+  manager.setTheme(state.theme);
 
   downloads = new DownloadManager({
     state,
@@ -476,6 +514,7 @@ function createWindow() {
 
 function registerIpc() {
   ipcMain.handle('state:get', () => snapshot());
+  ipcMain.handle('theme:set', (_event, theme) => setTheme(theme));
 
   ipcMain.handle('clove:activate', (_event, id) => {
     activateClove(id);
@@ -614,6 +653,20 @@ function registerIpc() {
   });
 
   ipcMain.handle('downloads:panel', (_event, open) => setOverlay('downloads', open));
+
+  ipcMain.handle('radioyt:status', () => radioyt.check());
+
+  ipcMain.handle('radioyt:start', () => radioyt.ensureServer());
+
+  ipcMain.handle('radioyt:info', (_event, id) => radioyt.info(id));
+
+  ipcMain.handle('radioyt:search', async (_event, query, limit) => {
+    try {
+      return { ok: true, tracks: await radioyt.search(query, limit) };
+    } catch (error) {
+      return { ok: false, error: error.message };
+    }
+  });
 
   ipcMain.handle('downloads:chooseDir', async () => {
     if (!downloads) return false;
@@ -1043,6 +1096,17 @@ app.whenReady().then(() => {
   createWindow();
 });
 
+nativeTheme.on('updated', () => {
+  if (!state || state.theme !== 'system') return;
+  if (manager) manager.setTheme('system');
+  if (win && !win.isDestroyed()) win.setBackgroundColor(backgroundColorFor('system'));
+  pushState();
+});
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
+});
+
+app.on('will-quit', () => {
+  radioyt.stopServer();
 });

@@ -10,8 +10,8 @@ Al iniciar se ofrecen **dos modos**:
 
 | Modo | Para qué sirve |
 | --- | --- |
-| **Código puro** | Editor de HTML del cuerpo, CSS y JS con numeración de líneas, fragmentos y vista previa en vivo. |
-| **Arrastrar y soltar** | Lienzo de piezas con propiedades, reordenación y edición de texto directa. |
+| **Código puro** | Editor de HTML del cuerpo, CSS y JS con numeración de líneas, autocompletado y vista previa en vivo. |
+| **Arrastrar y soltar** | Lienzo de piezas con menú **+ Añadir pieza**, propiedades, reordenación y edición de texto directa. |
 
 Puedes cambiar de modo cuando quieras con el selector de la barra superior:
 el HTML se convierte en bloques y el lienzo se convierte en HTML. La elección
@@ -19,19 +19,21 @@ se puede recordar para la próxima sesión.
 
 ## Modo arrastrar y soltar
 
-1. Haz clic en una pieza de la izquierda para añadirla al final, o arrástrala
-   a la posición exacta (aparece una línea de inserción).
-2. Haz clic en una pieza para editarla en **Propiedades**. Los títulos,
-   párrafos, listas, citas y botones también se editan escribiendo en el lienzo.
+1. Pulsa **+ Añadir pieza** y elige una pieza del menú. Se añade al final del
+   lienzo; después puedes arrastrarla para colocarla en la posición exacta.
+2. Haz clic en una pieza para seleccionarla. Con el botón `⚙` de su barra
+   (o con doble clic) se abren sus **Propiedades**. Los títulos, párrafos,
+   listas, citas y botones también se editan escribiendo en el lienzo.
 3. Reordena con el tirador `⠿` o con las flechas. Puedes duplicar (`⧉`) y
    borrar (`×`). Los contenedores (sección, tarjeta, columnas, formulario)
    aceptan piezas anidadas.
 4. También puedes soltar imágenes o vídeos del sistema: se incrustan como datos.
-5. **CSS** y **JS** se escriben en sus pestañas; se añaden al documento final.
-6. **Ajustes .clove**: id, nombre, versión, tipo, dientes, permisos y CSS del
-   hook `peel:structure`. Puedes declarar los dientes integrados o añadir IDs
-   personalizados (minúsculas, números y guiones), compatibles con los dientes
-   personalizados de Garlic.
+5. Para escribir **CSS** y **JS** cambia al modo **Código**: allí están las
+   pestañas HTML, CSS y JS. El panel lateral derecho ya solo contiene los
+   ajustes del paquete.
+6. **Ajustes .clove** es un panel desplegable con id, versión, tipo, permisos y
+   CSS del hook `peel:structure`. Puedes plegarlo desde su cabecera o con el
+   botón **⚙ Ajustes** de la barra superior.
 7. **Vista previa** muestra el resultado; puedes alternar ancho móvil y abrirlo
    en otra pestaña.
 
@@ -46,10 +48,20 @@ alineación y colores.
 ## Modo código puro
 
 - Pestañas **HTML**, **CSS** y **JS** con numeración de líneas y sangrado con `Tab`.
-- El editor HTML contiene el cuerpo de la página; el documento completo se
-  genera con el CSS base y tus estilos.
-- La columna izquierda ofrece una plantilla de página completa, un documento
-  vacío y fragmentos insertables en el cursor.
+- El editor HTML contiene el cuerpo de la página. La vista previa muestra solo
+  tu HTML, CSS y JS: no aplica el CSS base del creador, así que un `<h1>` u otro
+  elemento se ve como en un navegador sin estilos añadidos. El documento final
+  que se exporta sí incluye el CSS base para conservar el aspecto de las piezas.
+- **Autocompletado tipo VS Code** en HTML, CSS y JS:
+  - **HTML**: etiquetas, atributos, clases e ids del documento.
+  - **CSS**: propiedades, valores, variables `--…`, funciones (`calc`, `var`,
+    `rgb`…), pseudoclases (`:hover`, `:focus`…) y reglas `@media`, `@supports`…
+  - **JS**: palabras clave, objetos globales y métodos según el objeto:
+    `console.` propone `log`, `warn`…; `document.` propone `querySelector`…;
+    también `Math.`, `JSON.`, `localStorage.` y la API del DOM.
+  - También sugiere palabras del propio documento y se navega con `↑`/`↓`.
+    Se acepta con `Tab` o `Enter`; `Ctrl`+`Espacio` lo abre manualmente y `Esc`
+    lo cierra.
 - **Formatear** sanea el sangrado del HTML; **Descargar HTML** guarda solo el
   cuerpo.
 - Si pegas un documento completo (`<!doctype html>`), sus `<style>` y
@@ -63,7 +75,8 @@ alineación y colores.
 | `Ctrl`+`D` | Duplicar pieza |
 | `Supr` | Borrar pieza |
 | `Alt`+`↑` / `Alt`+`↓` | Reordenar pieza |
-| `Esc` | Deseleccionar o cerrar diálogo |
+| `Esc` | Deseleccionar o cerrar diálogo/autocompletado |
+| `Ctrl`+`Espacio` | Abrir el autocompletado del editor |
 | `Ctrl`+`S` | Descargar proyecto |
 | `Ctrl`+`Enter` | Actualizar vista previa |
 
@@ -79,13 +92,11 @@ Garlic** en los ajustes para añadir ese permiso (y declara al menos un diente).
 Las imágenes y vídeos subidos se incrustan como datos, así que no necesitan
 `network`. Si usas URLs externas, añade el permiso `network` (el editor avisa).
 
-### Dientes personalizados
+### Dientes del paquete
 
-Garlic permite crear dientes personalizados desde Reglas. El creador acepta
-esos mismos IDs en **Ajustes .clove**: marca los integrados o escribe un ID
-personalizado y pulsa **Añadir diente**. El paquete puede declarar dientes que
-aún no existan en el navegador; el usuario puede crearlos en Garlic antes o
-después de instalarlo.
+El creador declara siempre el diente `sin-clasificar`, suficiente para probar la
+cápsula. Los proyectos antiguos que ya incluyan otros dientes los conservan al
+abrirse y al exportarse, pero esa lista ya no se edita desde la interfaz.
 
 ## Generar el `.clove`
 

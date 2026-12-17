@@ -5,6 +5,7 @@ const path = require('node:path');
 const { app } = require('electron');
 const { CLOVES, DEFAULT_RULES } = require('./config');
 const { MAX_RECORDS, normalizeDownload } = require('./downloads');
+const { isTheme } = require('./themes');
 
 let cached = null;
 
@@ -54,6 +55,7 @@ function defaults() {
     activeTab,
     blocked,
     railCollapsed: false,
+    theme: 'light',
     downloadDir: '',
     downloads: [],
     status: ''
@@ -135,6 +137,7 @@ function mergeDefaults(base, raw) {
     }
   }
   merged.railCollapsed = raw.railCollapsed === true;
+  merged.theme = isTheme(raw.theme) ? raw.theme : 'light';
   merged.downloadDir = typeof raw.downloadDir === 'string' && path.isAbsolute(raw.downloadDir.trim())
     ? raw.downloadDir.trim()
     : '';

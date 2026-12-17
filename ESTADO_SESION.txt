@@ -377,4 +377,129 @@ errores de consola.
 Nota: el panel permite navegar todo el equipo por decision del usuario; el
 acceso efectivo sigue limitado por los permisos del proceso. Los archivos se
 abren para visualizarse, nunca se ejecutan como programas.
+
+================================================================================
+15. TEMAS VISUALES (2026-12-04)
+================================================================================
+Peticion del usuario: anadir temas a Garlic Browser. Alcance implementado:
+cuatro opciones en el submenu Tema del menu superior (Claro, Oscuro, Sepia y
+Sistema), persistencia en state.json y aplicacion a toda la interfaz.
+
+- src/main/themes.js (nuevo): lista THEMES, THEME_IDS, isTheme() y themeLabel().
+- src/main/state.js: campo theme con valor por defecto 'light' y validacion al
+  cargar; un valor desconocido vuelve a Claro.
+- src/main/index.js: importa nativeTheme, resuelve 'system' con
+  shouldUseDarkColors, cambia el color de fondo de BrowserWindow, expone
+  theme/themes en snapshot() e IPC theme:set. El menu se reconstruye en cada
+  apertura, asi que la opcion activa se marca correctamente. nativeTheme.on
+  ('updated') reaplica el tema cuando el sistema cambia en vivo.
+- src/main/browser.js: setTheme() avisa a las paginas de nueva pestaña; el tema
+  se aplica en did-finish-load mediante data-theme.
+- src/ui/theme.css (nuevo): paletas light, dark y sepia con variables de color
+  (fondo, panel, tinta, linea, acento, campo, peligro, hover, seleccionado...).
+- src/ui/styles.css: se retiraron los colores fijos; ahora usa las variables.
+  Quedan solo medidas y estructura en :root.
+- src/ui/newtab.css: nueva pestaña tambien usa las variables del tema.
+- src/ui/index.html y newtab.html: cargan theme.css antes de sus estilos.
+- src/ui/app.js: aplica data-theme en render(); 'system' se resuelve con
+  prefers-color-scheme y se actualiza al cambiar la preferencia del sistema.
+- src/preload/ui.js: garlic.setTheme() como bridge del IPC.
+- test/themes.js: valida ids, etiquetas, paletas, orden de carga y aplicacion.
+- test/theme-check.js: comprobacion manual con Electron real (no entra en npm
+  test). Verifica tema inicial, oscuro, sepia, sistema, persistencia y herencia
+  del tema en la pagina de nueva pestaña.
+- README.md: nueva seccion Temas y estructura actualizada.
+
+Verificaciones de esta sesion:
+- npm test -> smoke / package smoke / rules / permissions / trenza / creator /
+  files / downloads / peel / themes OK.
+- node node_modules\electron\cli.js test\theme-check.js -> THEMES ELECTRON OK
+  (tema inicial, oscuro, sepia, sistema, persistencia y nueva pestaña).
+
+Nota: los cambios pendientes en tools/creador/ son trabajo previo ajeno a los
+temas y no se tocaron en esta sesion.
+================================================================================
+16. RADIOYT WEB COMO APARTADO DEL MENU (2026-12-16)
+================================================================================
+Peticion del usuario: version web de radioYT integrada en Garlic como apartado
+de tools. Decisiones del usuario: entrada nueva en el Menu de Garlic, estilo
+integrado con el tema de Garlic y backend Node que reutiliza el yt-dlp local.
+
+- src/main/radioyt.js (nuevo): localiza yt-dlp (YTDLP_PATH, .venv de radioYT
+  hermano o PATH), busca con ytsearchN + --dump-single-json, resuelve con el
+  cliente Android de yt-dlp (URLs directas; se descartan formatos m3u8/dash)
+  con cache de 45 min y sirve un proxy HTTP en 127.0.0.1:8751 para /stream?id=
+  (con Range y redirecciones) y /thumb?id=. Solo acepta IDs de 11 caracteres y
+  se detiene en will-quit. Sin dependencias npm nuevas. Las emisiones solo HLS
+  muestran aviso: Electron no las reproduce con <audio>, se usan con VLC.
+- src/main/index.js: importa el modulo, anade overlay 'radioyt' (mismo ancho
+  lateral que archivos/descargas), entrada "RadioYT..." en appMenuTemplate(),
+  IPC radioyt:status/start/info/search y stopServer al salir.
+- src/preload/ui.js: garlic.radioytStatus/Start/Info/Search.
+- src/ui/index.html: panel #radioyt-panel con buscador, lista, barra de
+  reproduccion y <audio>; CSP abre img-src/media-src solo para el proxy local.
+- src/ui/styles.css: estilos del panel con variables de theme.css.
+- src/ui/app.js: cola, renderer de resultados, reproduccion, volumen,
+  repeticion, atajos y ajustes en localStorage. Cierra otros panels al abrirse
+  y se cierra con Esc o al abrir otro panel.
+- test/radioyt.js anadido al final de npm test: parseo, formatos, IDs, duracion,
+  health del servidor y rutas invalidas, sin llamadas a YouTube.
+- README.md: seccion RadioYT y menu actualizado.
+
+Verificaciones: npm test -> ... themes OK / radioyt OK.
+node node_modules\electron\cli.js test\radioyt-check.js -> RADIOYT ELECTRON OK
+(menu abre el panel, foco en buscador, yt-dlp 2026.12.06 detectado, CSP con el
+proxy local, sin errores de consola). Comprobacion de red puntual: busqueda,
+resolucion a URL directa y /stream con Range -> HTTP 206 y 1024 bytes.
+===============================================================================
+17. RADIOYT INDEPENDIENTE DE radioYT (2026-12-17)
+===============================================================================
+Peticion del usuario: el apartado RadioYT debe funcionar por si solo, como parte
+de Garlic, sin depender del proyecto radioYT ni de su .venv.
+
+- vendor/yt-dlp/ (nuevo): yt-dlp.exe y yt-dlp_linux oficiales 2026.12.12,
+  LICENSE.txt y README.md con URLs y hashes SHA-256. No se anaden dependencias
+  npm ni se requiere Python.
+- src/main/radioyt.js: resolveYtDlp() usa primero YTDLP_PATH (opcional), luego
+  el binario incluido (resources/app.asar.unpacked/vendor/yt-dlp en la app
+  compilada o vendor/yt-dlp en desarrollo) y solo como ultimo recurso PATH.
+  Ya no busca radioYT/.venv. En Linux aplica chmod 0755 al binario incluido.
+  Mensajes de error y avisos HLS actualizados para no requerir proyectos externos.
+- scripts/package.js: asar.unpack con el glob '**/vendor/yt-dlp/**'; los
+  ejecutables viajan fuera del asar porque un proceso hijo no puede ejecutar
+  archivos dentro de el. La primera prueba con asarUnpack no funciono con
+  @electron/packager 20 y se corrigio antes de entregar.
+- test/radioyt.js: comprueba que resolveYtDlp() devuelve source 'incluido', que
+  el archivo existe y que check() funciona con la version incluida.
+- src/ui/app.js, README.md: textos actualizados; el HLS recomienda VLC u otro
+  reproductor externo, sin mencionar el proyecto radioYT.
+
+Verificaciones: npm test -> ... themes OK / radioyt OK (yt-dlp incluido).
+Empaquetado con npm.cmd run package -> Windows x64 y Linux x64; se comprueba que
+app.asar.unpacked/vendor/yt-dlp contiene yt-dlp.exe, yt-dlp_linux y LICENSE.txt,
+con los hashes SHA-256 publicados. scripts/package.js verifica esos binarios
+despues de empaquetar para evitar distribuir un paquete con el asar mal configurado.
+===============================================================================
+18. CORRECCION DE REPRODUCCION Y SELECCION EN RADIOYT (2026-12-17)
+===============================================================================
+Problema: ningun video sonaba y los resultados parecian reproducirse solo por
+turno. Causas: el resolve forzaba el cliente android de yt-dlp y ese cliente dejo
+de exponer formatos https directos; ademas un clic en un resultado llamaba
+directamente a radioytPlay, sin dejar seleccionar antes de pulsar ▶.
+
+- src/main/radioyt.js: resolve prueba clientes en orden (por defecto, android,
+  web, ios), busca el primer formato de audio directo usable y guarda la url en
+  cache. Se mantiene el aviso para emisiones solo HLS.
+- src/ui/app.js: un clic selecciona el resultado, actualiza barra y estado, y
+  ▶/Espacio reproduce el seleccionado (o el primero si no hay seleccion).
+  Doble clic reproduce directamente. radioytPlay pausa el audio anterior, usa
+  el id codificado en la url y muestra "Obteniendo audio...".
+- src/ui/index.html y styles.css: texto inicial, tooltip del boton ▶ y marca
+  visual del resultado seleccionado.
+- README.md: documenta seleccionar + ▶/Espacio/doble clic y recorrido de cola.
+
+Verificaciones: npm test OK; radioyt-check Electron OK; busqueda real y
+/info de video normal -> directo true; /stream?id= con Range -> HTTP 206,
+audio/webm y 1024 bytes. La radio de prueba rFZHOHl-L8A sigue siendo solo HLS y
+muestra el aviso documentado.
 ================================================================================

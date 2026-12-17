@@ -10,6 +10,7 @@
  * Salida: dist/Garlic-win32-x64/Garlic.exe y dist/Garlic-linux-x64/Garlic.
  */
 
+const fs = require('node:fs');
 const path = require('node:path');
 const { packager } = require('@electron/packager');
 const pkg = require('../package.json');
@@ -58,10 +59,21 @@ async function main() {
       out: path.join(root, 'dist'),
       overwrite: true,
       prune: true,
+      // Los ejecutables no pueden ejecutarse desde dentro del asar. El glob se
+      // aplica a la ruta completa del archivo, por eso empieza con '**/'.
+      asar: { unpack: '**/vendor/yt-dlp/**' },
       ignore: shouldIgnore
     });
 
-    for (const output of paths) console.log(`  → ${output}`);
+    for (const output of paths) {
+      console.log(`  → ${output}`);
+      // Si el glob de asar.unpack falla, el proceso hijo no podría ejecutar el
+      // binario. Fallar aquí evita distribuir un paquete roto.
+      for (const binary of ['yt-dlp.exe', 'yt-dlp_linux']) {
+        const file = path.join(output, 'resources', 'app.asar.unpacked', 'vendor', 'yt-dlp', binary);
+        if (!fs.existsSync(file)) throw new Error(`Falta el yt-dlp incluido en ${output}: ${binary}`);
+      }
+    }
   }
   console.log('Listo. Los ejecutables están en dist/.');
 }

@@ -159,10 +159,7 @@ const EDITABLE_INLINE = new Set([
 ]);
 const CONTAINERS = new Set(['form', 'section', 'columns2', 'columns3', 'card']);
 const FIELD_TYPES = new Set(['input', 'textarea', 'select', 'checkbox']);
-const KNOWN_CLOVES = [
-  ['social', 'Social'], ['lectura', 'Lectura'],
-  ['trabajo', 'Trabajo'], ['sin-clasificar', 'Sin clasificar']
-];
+const DEFAULT_CLOVES = ['sin-clasificar'];
 const CLOVE_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
 const KNOWN_PERMISSIONS = ['network', 'peel:structure', 'read:dom', 'classify'];
 const STORAGE_KEY = 'garlic.creador.autosave.v1';
@@ -171,33 +168,335 @@ const KEY_KEY = 'garlic.creador.key.v1';
 const RESERVED_NAMES = new Set(['manifest.json', 'signature.sig']);
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
 
-const STARTER_HTML = `<h1>Bienvenido a mi cápsula</h1>
-<p class="lead">Una página pequeña, tranquila y firmada con Garlic.</p>
-<div class="grid grid-2">
-  <article class="card">
-    <h3>Idea principal</h3>
-    <p>Escribe aquí el contenido de la primera tarjeta.</p>
-  </article>
-  <article class="card">
-    <h3>Segunda idea</h3>
-    <p>Y aquí el de la segunda.</p>
-  </article>
-</div>
-<hr>
-<h2>Más información</h2>
-<p>Añade aquí el resto de la página.</p>`;
+// ---------------------------------------------------------------------------
+// Datos del autocompletado (sin dependencias, estilo VS Code)
+// ---------------------------------------------------------------------------
 
-const SNIPPETS = {
-  starter: { html: STARTER_HTML, css: '', js: '' },
-  blank: { html: '<!-- Escribe aquí el cuerpo de la página -->', css: '', js: '' },
-  heading: '<h1>Título nuevo</h1>\n',
-  paragraph: '<p>Un párrafo nuevo.</p>\n',
-  card: '<article class="card">\n  <h3>Tarjeta</h3>\n  <p>Contenido.</p>\n</article>\n',
-  grid: '<div class="grid grid-2">\n  <div class="card">Columna 1</div>\n  <div class="card">Columna 2</div>\n</div>\n',
-  button: '<a class="btn" href="#">Continuar</a>\n',
-  image: '<img src="https://ejemplo.com/imagen.png" alt="Descripción">\n',
-  form: '<form>\n  <div class="field"><span>Correo</span><input type="email" name="correo"></div>\n  <button type="submit">Enviar</button>\n</form>\n'
+const HTML_TAGS = [
+  ['a', 'Enlace'], ['abbr', 'Abreviatura'], ['article', 'Artículo'], ['aside', 'Lateral'],
+  ['audio', 'Audio'], ['blockquote', 'Cita'], ['body', 'Cuerpo'], ['br', 'Salto de línea'],
+  ['button', 'Botón'], ['code', 'Código'], ['details', 'Desplegable'], ['div', 'Contenedor'],
+  ['em', 'Énfasis'], ['figcaption', 'Pie de figura'], ['figure', 'Figura'], ['footer', 'Pie'],
+  ['form', 'Formulario'], ['h1', 'Título 1'], ['h2', 'Título 2'], ['h3', 'Título 3'],
+  ['h4', 'Título 4'], ['h5', 'Título 5'], ['h6', 'Título 6'], ['head', 'Cabecera'],
+  ['header', 'Encabezado'], ['hr', 'Separador'], ['html', 'Documento'], ['iframe', 'Marco'],
+  ['img', 'Imagen'], ['input', 'Campo'], ['label', 'Etiqueta'], ['li', 'Elemento de lista'],
+  ['link', 'Recurso enlazado'], ['main', 'Contenido principal'], ['mark', 'Resaltado'],
+  ['meta', 'Metadatos'], ['nav', 'Navegación'], ['ol', 'Lista numerada'], ['option', 'Opción'],
+  ['p', 'Párrafo'], ['pre', 'Texto preformateado'], ['script', 'Script'], ['section', 'Sección'],
+  ['select', 'Selector'], ['small', 'Texto pequeño'], ['source', 'Fuente multimedia'],
+  ['span', 'Texto en línea'], ['strong', 'Negrita'], ['style', 'Estilos'], ['summary', 'Resumen'],
+  ['table', 'Tabla'], ['tbody', 'Cuerpo de tabla'], ['td', 'Celda'], ['textarea', 'Área de texto'],
+  ['tfoot', 'Pie de tabla'], ['th', 'Cabecera de celda'], ['thead', 'Cabecera de tabla'],
+  ['time', 'Fecha u hora'], ['title', 'Título del documento'], ['tr', 'Fila'], ['ul', 'Lista'],
+  ['video', 'Vídeo']
+];
+const HTML_VOID_TAGS = new Set(['br', 'hr', 'img', 'input', 'link', 'meta', 'source', 'wbr']);
+const HTML_ATTRIBUTES = [
+  ['class', 'Clase CSS'], ['id', 'Identificador'], ['href', 'Destino'], ['src', 'Origen'],
+  ['alt', 'Texto alternativo'], ['title', 'Título'], ['target', 'Destino de apertura'],
+  ['rel', 'Relación'], ['type', 'Tipo'], ['name', 'Nombre'], ['value', 'Valor'],
+  ['placeholder', 'Marcador'], ['required', 'Obligatorio'], ['disabled', 'Deshabilitado'],
+  ['checked', 'Marcado'], ['selected', 'Seleccionado'], ['for', 'Asociado a'], ['width', 'Ancho'],
+  ['height', 'Alto'], ['style', 'Estilo en línea'], ['role', 'Rol ARIA'],
+  ['aria-label', 'Etiqueta accesible'], ['aria-hidden', 'Oculto para lectores'],
+  ['loading', 'Carga diferida'], ['controls', 'Controles'], ['autoplay', 'Reproducción automática'],
+  ['loop', 'Repetir'], ['muted', 'Silenciado'], ['poster', 'Miniatura'], ['action', 'Acción'],
+  ['method', 'Método'], ['colspan', 'Columnas abarcadas'], ['rowspan', 'Filas abarcadas'],
+  ['datetime', 'Fecha y hora'], ['download', 'Descargar']
+];
+const HTML_BOOLEAN_ATTRIBUTES = new Set(['required', 'disabled', 'checked', 'selected', 'controls', 'autoplay', 'loop', 'muted', 'download']);
+const CSS_PROPERTIES = [
+  ['display', 'Tipo de caja'], ['position', 'Posicionamiento'], ['top', 'Arriba'], ['right', 'Derecha'],
+  ['bottom', 'Abajo'], ['left', 'Izquierda'], ['inset', 'Todos los lados'], ['z-index', 'Capa'],
+  ['width', 'Ancho'], ['height', 'Alto'], ['min-width', 'Ancho mínimo'], ['max-width', 'Ancho máximo'],
+  ['min-height', 'Alto mínimo'], ['max-height', 'Alto máximo'], ['margin', 'Margen'],
+  ['margin-top', 'Margen superior'], ['margin-right', 'Margen derecho'], ['margin-bottom', 'Margen inferior'],
+  ['margin-left', 'Margen izquierdo'], ['padding', 'Relleno'], ['padding-top', 'Relleno superior'],
+  ['padding-right', 'Relleno derecho'], ['padding-bottom', 'Relleno inferior'],
+  ['padding-left', 'Relleno izquierdo'], ['border', 'Borde'], ['border-width', 'Grosor del borde'],
+  ['border-style', 'Estilo del borde'], ['border-color', 'Color del borde'],
+  ['border-radius', 'Esquinas redondeadas'], ['background', 'Fondo'], ['background-color', 'Color de fondo'],
+  ['background-image', 'Imagen de fondo'], ['color', 'Color del texto'], ['font', 'Tipografía'],
+  ['font-family', 'Familia tipográfica'], ['font-size', 'Tamaño de letra'], ['font-weight', 'Grosor de letra'],
+  ['font-style', 'Estilo de letra'], ['line-height', 'Altura de línea'], ['letter-spacing', 'Espaciado entre letras'],
+  ['text-align', 'Alineación del texto'], ['text-decoration', 'Decoración del texto'],
+  ['text-transform', 'Mayúsculas y minúsculas'], ['white-space', 'Espacios en blanco'],
+  ['overflow', 'Desbordamiento'], ['overflow-x', 'Desbordamiento horizontal'],
+  ['overflow-y', 'Desbordamiento vertical'], ['opacity', 'Opacidad'], ['box-shadow', 'Sombra'],
+  ['box-sizing', 'Modelo de caja'], ['flex', 'Flexible'], ['flex-direction', 'Dirección flexible'],
+  ['flex-wrap', 'Salto flexible'], ['justify-content', 'Alineación principal'],
+  ['align-items', 'Alineación transversal'], ['align-content', 'Alineación de líneas'],
+  ['gap', 'Separación'], ['grid-template-columns', 'Columnas de cuadrícula'],
+  ['grid-template-rows', 'Filas de cuadrícula'], ['grid-column', 'Columna de cuadrícula'],
+  ['grid-row', 'Fila de cuadrícula'], ['cursor', 'Cursor'], ['transition', 'Transición'],
+  ['transform', 'Transformación'], ['animation', 'Animación'], ['content', 'Contenido generado'],
+  ['object-fit', 'Ajuste de objeto'], ['aspect-ratio', 'Proporción'], ['visibility', 'Visibilidad'],
+  ['list-style', 'Estilo de lista'], ['outline', 'Contorno'], ['filter', 'Filtro'],
+  ['backdrop-filter', 'Filtro de fondo'], ['user-select', 'Selección de texto'],
+  ['pointer-events', 'Eventos de puntero'], ['text-overflow', 'Recorte del texto'],
+  ['vertical-align', 'Alineación vertical'], ['float', 'Flotación'], ['clear', 'Limpieza'],
+  ['columns', 'Columnas'], ['column-gap', 'Separación de columnas'], ['row-gap', 'Separación de filas'],
+  ['place-items', 'Alineación de cuadrícula'], ['place-content', 'Distribución de cuadrícula'],
+  ['align-self', 'Alineación propia'], ['justify-self', 'Alineación propia'],
+  ['order', 'Orden flexible'], ['flex-grow', 'Crecimiento flexible'],
+  ['flex-shrink', 'Encogimiento flexible'], ['flex-basis', 'Base flexible'],
+  ['background-size', 'Tamaño del fondo'], ['background-position', 'Posición del fondo'],
+  ['background-repeat', 'Repetición del fondo'], ['background-attachment', 'Fijación del fondo'],
+  ['border-top', 'Borde superior'], ['border-right', 'Borde derecho'],
+  ['border-bottom', 'Borde inferior'], ['border-left', 'Borde izquierdo'],
+  ['text-shadow', 'Sombra del texto'], ['word-break', 'Corte de palabras'],
+  ['overflow-wrap', 'Corte de línea'], ['scroll-behavior', 'Desplazamiento suave'],
+  ['scroll-margin', 'Margen de desplazamiento'], ['scroll-padding', 'Relleno de desplazamiento'],
+  ['accent-color', 'Color de acento'], ['caret-color', 'Color del cursor'],
+  ['color-scheme', 'Esquema de color']
+];
+const CSS_VALUES = {
+  display: ['block', 'inline', 'inline-block', 'flex', 'inline-flex', 'grid', 'inline-grid', 'none', 'contents'],
+  position: ['static', 'relative', 'absolute', 'fixed', 'sticky'],
+  top: ['0', 'auto', '50%', '1rem'], right: ['0', 'auto', '50%', '1rem'],
+  bottom: ['0', 'auto', '50%', '1rem'], left: ['0', 'auto', '50%', '1rem'],
+  inset: ['0', 'auto', '1rem'],
+  width: ['auto', '100%', '100vw', 'fit-content', 'min-content', 'max-content'],
+  height: ['auto', '100%', '100vh', 'fit-content', 'min-content', 'max-content'],
+  'min-width': ['0', '100%', '320px'], 'max-width': ['none', '100%', '74ch', '640px'],
+  'min-height': ['0', '100%', '100vh'], 'max-height': ['none', '100%', '100vh'],
+  margin: ['0', 'auto', '1rem', '1rem auto'], 'margin-top': ['0', 'auto', '1rem'],
+  'margin-right': ['0', 'auto', '1rem'], 'margin-bottom': ['0', 'auto', '1rem'],
+  'margin-left': ['0', 'auto', '1rem'], padding: ['0', '.5rem', '1rem', '1.5rem'],
+  'padding-top': ['0', '.5rem', '1rem'], 'padding-right': ['0', '.5rem', '1rem'],
+  'padding-bottom': ['0', '.5rem', '1rem'], 'padding-left': ['0', '.5rem', '1rem'],
+  border: ['0', '1px solid', '1px solid transparent', '1px solid currentColor'],
+  'border-width': ['0', '1px', '2px'], 'border-color': ['transparent', 'currentColor', '#dedbd3'],
+  'border-radius': ['0', '4px', '8px', '999px', '50%'],
+  background: ['none', 'transparent', '#fff', '#f6f5f1'],
+  'background-color': ['transparent', 'currentColor', '#fff', '#f6f5f1', '#242424'],
+  'background-image': ['none', 'linear-gradient(180deg, #fff, #f6f5f1)'],
+  'background-size': ['auto', 'cover', 'contain', '100% 100%'],
+  'background-position': ['center', 'top', 'bottom', 'left', 'right'],
+  'background-repeat': ['repeat', 'no-repeat', 'repeat-x', 'repeat-y'],
+  color: ['inherit', 'currentColor', 'transparent', '#242424', '#666', '#fff'],
+  font: ['inherit', '16px/1.65 system-ui, sans-serif'],
+  'font-family': ['inherit', 'system-ui, sans-serif', 'Georgia, serif', 'ui-monospace, monospace'],
+  'font-size': ['inherit', '12px', '14px', '16px', '1rem', '1.25rem', '2rem'],
+  'font-weight': ['400', '500', '600', '700', '800', 'bold', 'normal'],
+  'font-style': ['normal', 'italic', 'oblique'],
+  'line-height': ['normal', '1', '1.25', '1.5', '1.65'],
+  'letter-spacing': ['normal', '.02em', '.05em', '.1em'],
+  'text-align': ['left', 'center', 'right', 'justify', 'start', 'end'],
+  'text-decoration': ['none', 'underline', 'line-through', 'overline'],
+  'text-transform': ['none', 'uppercase', 'lowercase', 'capitalize'],
+  'text-overflow': ['clip', 'ellipsis'],
+  'white-space': ['normal', 'nowrap', 'pre', 'pre-wrap', 'pre-line'],
+  'word-break': ['normal', 'break-word', 'break-all', 'keep-all'],
+  'overflow-wrap': ['normal', 'anywhere', 'break-word'],
+  overflow: ['visible', 'hidden', 'auto', 'scroll', 'clip'],
+  'overflow-x': ['visible', 'hidden', 'auto', 'scroll', 'clip'],
+  'overflow-y': ['visible', 'hidden', 'auto', 'scroll', 'clip'],
+  'box-sizing': ['border-box', 'content-box'],
+  'box-shadow': ['none', '0 1px 3px rgba(0,0,0,.12)', '0 2px 8px rgba(0,0,0,.16)'],
+  opacity: ['0', '.25', '.5', '.75', '1'],
+  'z-index': ['0', '1', '10', '100', '999'],
+  flex: ['1', '1 1 auto', '0 1 auto', 'none'],
+  'flex-direction': ['row', 'row-reverse', 'column', 'column-reverse'],
+  'flex-wrap': ['nowrap', 'wrap', 'wrap-reverse'],
+  'flex-grow': ['0', '1'], 'flex-shrink': ['0', '1'], 'flex-basis': ['auto', '0', '100%'],
+  order: ['0', '-1', '1'],
+  'justify-content': ['flex-start', 'flex-end', 'center', 'space-between', 'space-around', 'space-evenly'],
+  'align-items': ['stretch', 'flex-start', 'flex-end', 'center', 'baseline'],
+  'align-content': ['stretch', 'flex-start', 'flex-end', 'center', 'space-between', 'space-around'],
+  'align-self': ['auto', 'stretch', 'flex-start', 'flex-end', 'center', 'baseline'],
+  'justify-self': ['auto', 'stretch', 'start', 'end', 'center'],
+  gap: ['0', '4px', '8px', '1rem', '1.5rem'],
+  'row-gap': ['0', '4px', '8px', '1rem'], 'column-gap': ['0', '4px', '8px', '1rem'],
+  'grid-template-columns': ['1fr', 'repeat(2, minmax(0, 1fr))', 'repeat(3, minmax(0, 1fr))'],
+  'grid-template-rows': ['auto', '1fr', 'repeat(2, minmax(0, 1fr))'],
+  'grid-column': ['auto', '1', '1 / -1', 'span 2'], 'grid-row': ['auto', '1', 'span 2'],
+  'place-items': ['stretch', 'center', 'start', 'end'], 'place-content': ['center', 'space-between', 'space-around'],
+  cursor: ['default', 'pointer', 'text', 'move', 'grab', 'grabbing', 'not-allowed', 'wait'],
+  transition: ['none', 'all .2s ease', 'color .2s ease, background-color .2s ease'],
+  transform: ['none', 'translateY(-2px)', 'translateX(0)', 'rotate(0deg)', 'scale(1.02)'],
+  animation: ['none', 'fade-in .3s ease'],
+  content: ['none', '""', 'attr(data-label)'],
+  'object-fit': ['fill', 'contain', 'cover', 'none', 'scale-down'],
+  'aspect-ratio': ['auto', '1 / 1', '4 / 3', '16 / 9'],
+  visibility: ['visible', 'hidden', 'collapse'],
+  'border-style': ['none', 'solid', 'dashed', 'dotted', 'double'],
+  'list-style': ['none', 'disc', 'circle', 'square', 'decimal', 'lower-alpha'],
+  'pointer-events': ['auto', 'none'],
+  filter: ['none', 'blur(4px)', 'grayscale(1)', 'brightness(.9)'],
+  'backdrop-filter': ['none', 'blur(8px)'],
+  'user-select': ['auto', 'none', 'text', 'all'],
+  'scroll-behavior': ['auto', 'smooth'],
+  'color-scheme': ['light', 'dark', 'light dark']
 };
+const CSS_FUNCTIONS = [
+  ['var', 'Variable CSS', 'var()', 4], ['calc', 'Cálculo', 'calc()', 5],
+  ['min', 'Valor mínimo', 'min()', 4], ['max', 'Valor máximo', 'max()', 4],
+  ['clamp', 'Valor limitado', 'clamp()', 6], ['url', 'Recurso externo', 'url("")', 5],
+  ['rgb', 'Color RGB', 'rgb()', 4], ['rgba', 'Color RGBA', 'rgba()', 5],
+  ['hsl', 'Color HSL', 'hsl()', 4], ['hsla', 'Color HSLA', 'hsla()', 5],
+  ['linear-gradient', 'Degradado lineal', 'linear-gradient()', 18],
+  ['radial-gradient', 'Degradado radial', 'radial-gradient()', 18],
+  ['repeat', 'Repetición de cuadrícula', 'repeat()', 7],
+  ['minmax', 'Tamaño de cuadrícula', 'minmax()', 7],
+  ['translate', 'Traslación', 'translate()', 10], ['translateX', 'Traslación horizontal', 'translateX()', 11],
+  ['translateY', 'Traslación vertical', 'translateY()', 11], ['scale', 'Escala', 'scale()', 7],
+  ['rotate', 'Rotación', 'rotate()', 7]
+];
+const CSS_PSEUDO_CLASSES = [
+  ['hover', 'Puntero encima'], ['focus', 'Con foco'], ['focus-visible', 'Foco visible'],
+  ['active', 'Activo'], ['visited', 'Visitado'], ['disabled', 'Deshabilitado'],
+  ['checked', 'Marcado'], ['required', 'Obligatorio'], ['invalid', 'No válido'],
+  ['first-child', 'Primer hijo'], ['last-child', 'Último hijo'], ['nth-child', 'Hijo n'],
+  ['not', 'No coincide', 'not()', 4], ['is', 'Cualquiera de', 'is()', 3],
+  ['where', 'Cualquiera de', 'where()', 6], ['before', 'Antes'], ['after', 'Después'],
+  ['placeholder', 'Marcador'], ['selection', 'Selección']
+];
+const CSS_AT_RULES = [
+  ['@media', 'Consulta de medios', 'media (min-width: 640px) { }'],
+  ['@supports', 'Consulta de compatibilidad', 'supports (display: grid) { }'],
+  ['@keyframes', 'Fotogramas', 'keyframes nombre { }'],
+  ['@font-face', 'Fuente web', 'font-face { }'],
+  ['@import', 'Importar estilos', 'import url("estilos.css");']
+];
+const JS_WORDS = [
+  ['const', 'Constante'], ['let', 'Variable de bloque'], ['var', 'Variable'], ['function', 'Función'],
+  ['return', 'Devolver'], ['if', 'Condición'], ['else', 'Alternativa'], ['for', 'Bucle for'],
+  ['while', 'Bucle while'], ['do', 'Bucle do'], ['switch', 'Selección'], ['case', 'Caso'],
+  ['default', 'Valor por defecto'], ['break', 'Salir'], ['continue', 'Continuar'],
+  ['try', 'Intentar'], ['catch', 'Capturar'], ['finally', 'Finalizar'], ['throw', 'Lanzar'],
+  ['new', 'Instanciar'], ['this', 'Este objeto'], ['class', 'Clase'], ['extends', 'Hereda'],
+  ['super', 'Superclase'], ['async', 'Asíncrono'], ['await', 'Esperar'], ['yield', 'Ceder'],
+  ['import', 'Importar'], ['export', 'Exportar'], ['from', 'Desde'], ['as', 'Como'],
+  ['typeof', 'Tipo de'], ['instanceof', 'Instancia de'], ['in', 'En'], ['of', 'De'],
+  ['delete', 'Eliminar propiedad'], ['void', 'Sin valor'], ['null', 'Nulo'],
+  ['undefined', 'Indefinido'], ['true', 'Verdadero'], ['false', 'Falso'],
+  ['document', 'Documento DOM'], ['window', 'Ventana'], ['console', 'Consola'],
+  ['navigator', 'Navegador'], ['location', 'Ubicación'], ['history', 'Historial'],
+  ['screen', 'Pantalla'], ['event', 'Evento'], ['target', 'Elemento destino'],
+  ['localStorage', 'Almacenamiento local'], ['sessionStorage', 'Almacenamiento de sesión'],
+  ['JSON', 'JSON'], ['Math', 'Matemáticas'], ['Date', 'Fecha'], ['Promise', 'Promesa'],
+  ['fetch', 'Petición HTTP'], ['setTimeout', 'Temporizador'], ['setInterval', 'Intervalo'],
+  ['clearTimeout', 'Cancela temporizador'], ['clearInterval', 'Cancela intervalo'],
+  ['requestAnimationFrame', 'Siguiente fotograma'], ['queueMicrotask', 'Microtarea'],
+  ['structuredClone', 'Copia profunda'], ['alert', 'Aviso'], ['confirm', 'Confirmación'],
+  ['prompt', 'Pregunta'], ['Array', 'Matriz'], ['Object', 'Objeto'], ['String', 'Cadena'],
+  ['Number', 'Número'], ['Boolean', 'Booleano'], ['Map', 'Mapa'], ['Set', 'Conjunto'],
+  ['RegExp', 'Expresión regular'], ['Error', 'Error'], ['TypeError', 'Error de tipo'],
+  ['querySelector', 'Busca un elemento'], ['querySelectorAll', 'Busca elementos'],
+  ['getElementById', 'Busca por id'], ['getElementsByClassName', 'Busca por clase'],
+  ['createElement', 'Crea elemento'], ['appendChild', 'Añade hijo'],
+  ['append', 'Añade al final'], ['prepend', 'Añade al principio'], ['remove', 'Elimina'],
+  ['addEventListener', 'Escucha un evento'], ['removeEventListener', 'Deja de escuchar'],
+  ['preventDefault', 'Evita la acción por defecto'], ['stopPropagation', 'Detiene la propagación'],
+  ['setAttribute', 'Define atributo'], ['getAttribute', 'Lee atributo'],
+  ['classList', 'Clases del elemento'], ['textContent', 'Texto del elemento'],
+  ['innerHTML', 'HTML interno'], ['innerText', 'Texto visible'], ['value', 'Valor'],
+  ['style', 'Estilos en línea'], ['dataset', 'Datos del elemento'],
+  ['focus', 'Enfoca'], ['blur', 'Quita el foco'], ['click', 'Pulsa'],
+  ['closest', 'Ancestro más cercano'], ['matches', 'Coincide con selector'],
+  ['forEach', 'Recorre elementos'], ['map', 'Transforma elementos'],
+  ['filter', 'Filtra elementos'], ['find', 'Busca un elemento'],
+  ['includes', 'Comprueba si contiene'], ['push', 'Añade al final'],
+  ['pop', 'Quita el último'], ['slice', 'Copia una parte'], ['splice', 'Modifica una parte'],
+  ['join', 'Une en texto'], ['split', 'Divide en partes'], ['trim', 'Quita espacios'],
+  ['toLowerCase', 'Minúsculas'], ['toUpperCase', 'Mayúsculas'],
+  ['replace', 'Reemplaza texto'], ['startsWith', 'Empieza por'], ['endsWith', 'Termina en']
+];
+const JS_MEMBERS = {
+  console: [
+    ['log', 'Registrar en consola'], ['info', 'Información'], ['warn', 'Advertencia'],
+    ['error', 'Error'], ['debug', 'Depuración'], ['table', 'Tabla'],
+    ['time', 'Inicia temporizador'], ['timeEnd', 'Termina temporizador'],
+    ['group', 'Agrupa'], ['groupEnd', 'Cierra grupo'], ['count', 'Cuenta'],
+    ['assert', 'Comprueba'], ['clear', 'Limpia la consola']
+  ],
+  document: [
+    ['querySelector', 'Busca un elemento'], ['querySelectorAll', 'Busca elementos'],
+    ['getElementById', 'Busca por id'], ['getElementsByClassName', 'Busca por clase'],
+    ['getElementsByTagName', 'Busca por etiqueta'], ['createElement', 'Crea elemento'],
+    ['createTextNode', 'Crea nodo de texto'], ['createDocumentFragment', 'Crea fragmento'],
+    ['body', 'Cuerpo del documento'], ['head', 'Cabecera del documento'],
+    ['documentElement', 'Elemento raíz'], ['title', 'Título'], ['cookie', 'Cookies'],
+    ['readyState', 'Estado de carga'], ['activeElement', 'Elemento con foco'],
+    ['addEventListener', 'Escucha un evento'], ['removeEventListener', 'Deja de escuchar'],
+    ['append', 'Añade al final'], ['prepend', 'Añade al principio']
+  ],
+  window: [
+    ['innerWidth', 'Ancho de la ventana'], ['innerHeight', 'Alto de la ventana'],
+    ['scrollX', 'Desplazamiento horizontal'], ['scrollY', 'Desplazamiento vertical'],
+    ['location', 'Ubicación'], ['history', 'Historial'], ['document', 'Documento'],
+    ['localStorage', 'Almacenamiento local'], ['sessionStorage', 'Almacenamiento de sesión'],
+    ['addEventListener', 'Escucha un evento'], ['removeEventListener', 'Deja de escuchar'],
+    ['setTimeout', 'Temporizador'], ['clearTimeout', 'Cancela temporizador'],
+    ['setInterval', 'Intervalo'], ['clearInterval', 'Cancela intervalo'],
+    ['requestAnimationFrame', 'Siguiente fotograma'], ['fetch', 'Petición HTTP'],
+    ['alert', 'Aviso'], ['confirm', 'Confirmación'], ['prompt', 'Pregunta'],
+    ['matchMedia', 'Consulta de medios'], ['scrollTo', 'Desplaza'], ['scrollBy', 'Desplaza relativamente'],
+    ['open', 'Abre ventana'], ['close', 'Cierra ventana']
+  ],
+  Math: [
+    ['round', 'Redondea'], ['floor', 'Redondea abajo'], ['ceil', 'Redondea arriba'],
+    ['abs', 'Valor absoluto'], ['min', 'Mínimo'], ['max', 'Máximo'],
+    ['random', 'Número aleatorio'], ['pow', 'Potencia'], ['sqrt', 'Raíz cuadrada'],
+    ['sign', 'Signo'], ['trunc', 'Quita decimales'], ['PI', 'Número pi'], ['E', 'Número e']
+  ],
+  JSON: [['parse', 'Texto a objeto'], ['stringify', 'Objeto a texto']],
+  Array: [['isArray', 'Comprueba si es matriz'], ['from', 'Crea desde iterable'], ['of', 'Crea desde valores']],
+  Object: [
+    ['keys', 'Lista de claves'], ['values', 'Lista de valores'], ['entries', 'Claves y valores'],
+    ['assign', 'Combina objetos'], ['create', 'Crea objeto'], ['freeze', 'Congela objeto'],
+    ['seal', 'Sella objeto'], ['defineProperty', 'Define propiedad'],
+    ['getOwnPropertyNames', 'Nombres de propiedades']
+  ],
+  String: [['fromCharCode', 'Crea desde códigos'], ['fromCodePoint', 'Crea desde puntos'], ['raw', 'Texto sin procesar']],
+  Number: [
+    ['isFinite', 'Comprueba finito'], ['isInteger', 'Comprueba entero'],
+    ['isNaN', 'Comprueba no numérico'], ['parseFloat', 'Convierte a decimal'],
+    ['parseInt', 'Convierte a entero']
+  ],
+  Promise: [
+    ['all', 'Espera todas'], ['allSettled', 'Espera todas con estado'],
+    ['any', 'Primera resuelta'], ['race', 'Primera terminada'],
+    ['resolve', 'Resuelve'], ['reject', 'Rechaza']
+  ],
+  localStorage: [
+    ['getItem', 'Lee un valor'], ['setItem', 'Guarda un valor'],
+    ['removeItem', 'Borra un valor'], ['clear', 'Borra todo'], ['key', 'Nombre por índice'], ['length', 'Número de valores']
+  ],
+  sessionStorage: [
+    ['getItem', 'Lee un valor'], ['setItem', 'Guarda un valor'],
+    ['removeItem', 'Borra un valor'], ['clear', 'Borra todo'], ['key', 'Nombre por índice'], ['length', 'Número de valores']
+  ],
+  classList: [
+    ['add', 'Añade clases'], ['remove', 'Quita clases'], ['toggle', 'Alterna clase'],
+    ['contains', 'Comprueba clase'], ['replace', 'Reemplaza clase'], ['item', 'Clase por índice'],
+    ['length', 'Número de clases'], ['value', 'Lista de clases']
+  ],
+  event: [
+    ['target', 'Elemento destino'], ['currentTarget', 'Elemento del listener'],
+    ['type', 'Tipo de evento'], ['key', 'Tecla'], ['code', 'Código de tecla'],
+    ['clientX', 'Coordenada X'], ['clientY', 'Coordenada Y'],
+    ['preventDefault', 'Evita la acción por defecto'], ['stopPropagation', 'Detiene la propagación']
+  ]
+};
+const JS_MEMBER_WORDS = [
+  ['querySelector', 'Busca un elemento'], ['querySelectorAll', 'Busca elementos'],
+  ['getElementById', 'Busca por id'], ['createElement', 'Crea elemento'],
+  ['appendChild', 'Añade hijo'], ['append', 'Añade al final'], ['prepend', 'Añade al principio'],
+  ['remove', 'Elimina'], ['addEventListener', 'Escucha un evento'],
+  ['removeEventListener', 'Deja de escuchar'], ['setAttribute', 'Define atributo'],
+  ['getAttribute', 'Lee atributo'], ['classList', 'Clases del elemento'],
+  ['textContent', 'Texto'], ['innerHTML', 'HTML interno'], ['value', 'Valor'],
+  ['style', 'Estilos'], ['dataset', 'Datos'], ['focus', 'Enfoca'], ['blur', 'Quita el foco'],
+  ['click', 'Pulsa'], ['closest', 'Ancestro más cercano'], ['matches', 'Coincide con selector'],
+  ['forEach', 'Recorre'], ['map', 'Transforma'], ['filter', 'Filtra'], ['find', 'Busca'],
+  ['includes', 'Comprueba si contiene'], ['push', 'Añade al final'], ['pop', 'Quita el último'],
+  ['slice', 'Copia una parte'], ['splice', 'Modifica una parte'], ['join', 'Une en texto'],
+  ['split', 'Divide en partes'], ['trim', 'Quita espacios'], ['length', 'Longitud'],
+  ['preventDefault', 'Evita la acción por defecto'], ['stopPropagation', 'Detiene la propagación']
+];
 
 // ---------------------------------------------------------------------------
 // Estado
@@ -246,7 +545,7 @@ function freshState() {
     mode: 'visual',
     config: {
       id: 'mi-capsula', type: 'capsule', version: '1.0.0', name: 'Mi cápsula',
-      cloves: ['sin-clasificar'], permissions: [], entry: 'index.html', hooks: {}
+      cloves: DEFAULT_CLOVES.slice(), permissions: [], entry: 'index.html', hooks: {}
     },
     css: '', js: '', peelCss: '', elements: [], selectedId: null,
     code: { html: '', css: '', js: '' }
@@ -310,7 +609,7 @@ function classAttr(base, p) {
 function schedulePreview() {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(() => {
-    if (!$('preview-wrap').classList.contains('hidden')) $('preview').srcdoc = buildDocument();
+    if (!$('preview-wrap').classList.contains('hidden')) $('preview').srcdoc = buildPreviewDocument();
   }, 120);
 }
 
@@ -542,6 +841,40 @@ function buildDocument() {
     '</html>',
     ''
   ].join('\n');
+}
+
+function buildPreviewDocument() {
+  const c = state.config;
+  const css = String(state.css || '').replace(/<\/style/gi, '<\\/style');
+  const js = String(state.js || '').replace(/<\/script/gi, '<\\/script');
+  const body = bodyMarkup();
+
+  // En modo código la vista previa debe reflejar el HTML/CSS/JS del usuario tal cual,
+  // sin inyectar el CSS base ni el contenedor del creador.
+  if (state.mode === 'code') {
+    return [
+      '<!doctype html>',
+      '<html lang="es">',
+      '<head>',
+      '  <meta charset="utf-8">',
+      '  <meta name="viewport" content="width=device-width, initial-scale=1">',
+      `  <title>${esc(c.name || 'Página .clove')}</title>`,
+      '  <style>',
+      css,
+      '  </style>',
+      '</head>',
+      '<body>',
+      body,
+      '  <script>',
+      js,
+      '  </script>',
+      '</body>',
+      '</html>',
+      ''
+    ].join('\n');
+  }
+
+  return buildDocument();
 }
 
 // ---------------------------------------------------------------------------
@@ -792,6 +1125,20 @@ function selectEl(id) {
   renderProps();
 }
 
+function openProps() {
+  if (!findEl(state.selectedId)) {
+    setStatus('Selecciona una pieza del lienzo para editar sus propiedades.', true);
+    return;
+  }
+  hideAutocomplete();
+  renderProps();
+  $('props').classList.remove('hidden');
+}
+
+function closeProps() {
+  $('props').classList.add('hidden');
+}
+
 // ---------------------------------------------------------------------------
 // Lienzo visual
 // ---------------------------------------------------------------------------
@@ -843,6 +1190,7 @@ function buildWrap(el) {
   handle.draggable = true;
   tools.append(
     handle,
+    toolButton('⚙', 'Propiedades de la pieza', 'props'),
     toolButton('↑', 'Subir (Alt+↑)', 'up'),
     toolButton('↓', 'Bajar (Alt+↓)', 'down'),
     toolButton('⧉', 'Duplicar (Ctrl+D)', 'dup'),
@@ -857,6 +1205,11 @@ function buildWrap(el) {
   wrap.addEventListener('click', (event) => {
     if (event.target.closest('.el-tools')) return;
     selectEl(el.id);
+  });
+  wrap.addEventListener('dblclick', (event) => {
+    if (event.target.closest('.el-tools') || event.target.isContentEditable) return;
+    selectEl(el.id);
+    openProps();
   });
   return wrap;
 }
@@ -1003,13 +1356,6 @@ function insertFile(file, arr, index) {
 }
 
 function bindDragAndDrop() {
-  $('palette').addEventListener('dragstart', (event) => {
-    const item = event.target.closest('.palette-item');
-    if (!item) return;
-    event.dataTransfer.setData('text/plain', `new:${item.dataset.type}`);
-    event.dataTransfer.effectAllowed = 'copy';
-  });
-
   canvas().addEventListener('dragstart', (event) => {
     const handle = event.target.closest('.handle');
     if (!handle) return;
@@ -1085,7 +1431,8 @@ function bindDragAndDrop() {
     const found = findEl(button.closest('.el-wrap').dataset.id);
     if (!found) return;
     state.selectedId = found.el.id;
-    if (button.dataset.act === 'up') moveSelected(-1);
+    if (button.dataset.act === 'props') openProps();
+    else if (button.dataset.act === 'up') moveSelected(-1);
     else if (button.dataset.act === 'down') moveSelected(1);
     else if (button.dataset.act === 'dup') duplicateSelected();
     else if (button.dataset.act === 'del') deleteSelected();
@@ -1298,48 +1645,7 @@ function renderProps() {
 // Configuración del paquete
 // ---------------------------------------------------------------------------
 
-function slugCloveId(input) {
-  return String(input || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40);
-}
-
 function renderConfigChecks() {
-  const cloves = $('cfg-cloves');
-  cloves.replaceChildren();
-
-  const knownIds = KNOWN_CLOVES.map(([id]) => id);
-  const customIds = (state.config.cloves || []).filter((id) => !knownIds.includes(id));
-  const allIds = [...knownIds, ...customIds];
-
-  for (const id of allIds) {
-    const known = KNOWN_CLOVES.find(([kid]) => kid === id);
-    const name = known ? known[1] : id;
-    const label = document.createElement('label');
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.value = id;
-    input.checked = state.config.cloves.includes(id);
-    input.addEventListener('change', () => {
-      pushHistory();
-      state.config.cloves = $$('input:checked', cloves).map((node) => node.value);
-      updateJsPermission();
-      scheduleSave();
-    });
-    label.append(input, document.createTextNode(name));
-    if (!known) {
-      const tag = document.createElement('small');
-      tag.textContent = ' (personalizado)';
-      tag.style.color = 'var(--muted)';
-      label.appendChild(tag);
-    }
-    cloves.appendChild(label);
-  }
-
   const perms = $('cfg-permissions');
   perms.replaceChildren();
   for (const permission of KNOWN_PERMISSIONS.filter((p) => p !== 'read:dom')) {
@@ -1367,9 +1673,6 @@ function updateJsPermission() {
   const enabled = $('cfg-js').checked;
   const has = state.config.permissions.includes('read:dom');
   if (enabled && !has) {
-    if (!state.config.cloves.length) {
-      state.config.cloves = ['sin-clasificar'];
-    }
     state.config.permissions.push('read:dom');
   } else if (!enabled && has) {
     state.config.permissions = state.config.permissions.filter((p) => p !== 'read:dom');
@@ -1378,26 +1681,6 @@ function updateJsPermission() {
   updateConfigWarning();
   scheduleSave();
   setStatus(enabled ? 'JavaScript habilitado en Garlic (read:dom).' : 'JavaScript desactivado dentro de Garlic.');
-}
-
-function addCustomClove() {
-  const raw = $('cfg-custom-clove').value.trim();
-  const id = slugCloveId(raw);
-  if (!id || !CLOVE_ID_PATTERN.test(id)) {
-    setStatus('Id de diente inválido (usa minúsculas, números y guiones).', true);
-    return;
-  }
-  if (!state.config.cloves.includes(id)) {
-    pushHistory();
-    state.config.cloves.push(id);
-    $('cfg-custom-clove').value = '';
-    renderConfigChecks();
-    updateConfigWarning();
-    scheduleSave();
-    setStatus(`Diente personalizado añadido: ${id}`);
-  } else {
-    setStatus(`El diente ${id} ya está declarado.`);
-  }
 }
 
 function syncConfig() {
@@ -1415,10 +1698,6 @@ function updateConfigWarning() {
   const warnings = [];
   if (state.js.trim() && !state.config.permissions.includes('read:dom')) {
     warnings.push('Hay código JS, pero Garlic no lo ejecutará sin el permiso read:dom.');
-  }
-  const custom = state.config.cloves.filter((c) => !KNOWN_CLOVES.some(([id]) => id === c));
-  if (custom.length) {
-    warnings.push(`Dientes personalizados: ${custom.join(', ')}. Garlic los acepta al instalar; si no existen en tu navegador, créalos desde Reglas.`);
   }
   const markup = bodyMarkup();
   if (/<(?:img|video|source)\b[^>]*(?:src)=["']https?:/i.test(markup) && !state.config.permissions.includes('network')) {
@@ -1459,28 +1738,421 @@ function updateCodeInfo() {
   $('code-info').textContent = `${names[codeDoc]} · ${linesCount} línea${linesCount === 1 ? '' : 's'}`;
 }
 
-function onCodeInput(name, value) {
-  state.code[name] = value;
-  if (name === 'css') {
-    state.css = value;
-    if ($('css-editor').value !== value) $('css-editor').value = value;
-  } else if (name === 'js') {
-    state.js = value;
-    if ($('js-editor').value !== value) $('js-editor').value = value;
-  }
-  updateGutter($(`code-${name}`));
-  updateCodeInfo();
-  updateConfigWarning();
-  schedulePreview();
-  scheduleSave();
+// ---------------------------------------------------------------------------
+// Autocompletado (palabras del documento + etiquetas, CSS y JS)
+// ---------------------------------------------------------------------------
+
+const ac = { editor: null, items: [], index: 0, start: 0 };
+let acCanvas = null;
+
+function acCandidate(label, insert, detail, kind, caretOffset) {
+  return {
+    label, insert, detail, kind,
+    caretOffset: caretOffset == null ? insert.length : caretOffset
+  };
 }
 
-function onInspectorCodeInput(name, value) {
-  state[name] = value;
+function wordRangeBefore(value, caret) {
+  const before = value.slice(0, caret);
+  const match = before.match(/[A-Za-z0-9_$áéíóúüñÁÉÍÓÚÜÑ-]*$/);
+  const token = match ? match[0] : '';
+  return { token, start: caret - token.length, before };
+}
+
+function documentNames() {
+  const html = String(state.code.html || '');
+  const css = String(state.code.css || state.css || '');
+  const classes = new Set();
+  const ids = new Set();
+  for (const match of html.matchAll(/\bclass\s*=\s*["']([^"']*)["']/gi)) {
+    for (const name of match[1].split(/\s+/)) if (name) classes.add(name);
+  }
+  for (const match of html.matchAll(/\bid\s*=\s*["']([^"']*)["']/gi)) {
+    if (match[1]) ids.add(match[1]);
+  }
+  for (const match of css.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)) classes.add(match[1]);
+  for (const match of css.matchAll(/#(-?[_a-zA-Z][\w-]*)/g)) ids.add(match[1]);
+  return { classes: Array.from(classes), ids: Array.from(ids) };
+}
+
+function documentCustomProperties() {
+  const css = String(state.code.css || state.css || '');
+  const names = new Set();
+  for (const match of css.matchAll(/(--[A-Za-z0-9_-]+)\s*:/g)) names.add(match[1]);
+  return Array.from(names);
+}
+
+function documentWords(lang) {
+  const sources = [];
+  if (lang === 'html') {
+    sources.push(state.code.html || '', state.code.css || '', state.code.js || '');
+  } else if (lang === 'css') {
+    sources.push(state.code.css || state.css || '', state.code.html || '');
+  } else {
+    sources.push(state.code.js || state.js || '', state.code.html || '');
+  }
+  const words = new Set();
+  for (const source of sources) {
+    const found = String(source).match(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ_$][\wÁÉÍÓÚÜÑáéíóúüñ$-]{2,}/g) || [];
+    for (const word of found) if (word.length <= 48) words.add(word);
+  }
+  return words;
+}
+
+function wordCandidates(token, lang, limit) {
+  if (!token) return [];
+  const lower = token.toLowerCase();
+  return Array.from(documentWords(lang))
+    .filter((word) => word.toLowerCase().startsWith(lower) && word !== token)
+    .sort((a, b) => a.length - b.length || a.localeCompare(b))
+    .slice(0, limit || 6)
+    .map((word) => acCandidate(word, word, 'palabra del documento', 'texto'));
+}
+
+function mergeCandidates(groups, token, limit) {
+  const lower = token.toLowerCase();
+  const seen = new Set();
+  const out = [];
+  for (const group of groups) {
+    for (const candidate of group || []) {
+      if (!candidate) continue;
+      if (token && !candidate.label.toLowerCase().startsWith(lower)) continue;
+      const key = candidate.insert.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(candidate);
+      if (out.length >= (limit || 12)) return out;
+    }
+  }
+  return out;
+}
+
+function htmlCompletions(editor, force) {
+  const value = editor.value;
+  const caret = editor.selectionStart;
+  const { token, start, before } = wordRangeBefore(value, caret);
+  const lastLt = before.lastIndexOf('<');
+  const lastGt = before.lastIndexOf('>');
+  const inTag = lastLt > lastGt;
+  let candidates = [];
+
+  if (inTag) {
+    const fragment = before.slice(lastLt + 1);
+    const quoted = before.match(/([A-Za-z_:][-A-Za-z0-9_:]*)\s*=\s*(["'])([^"']*)$/);
+    if (quoted) {
+      const attribute = quoted[1].toLowerCase();
+      const names = documentNames();
+      if (attribute === 'class') {
+        candidates = names.classes.map((name) => acCandidate(name, name, 'clase del documento', 'clase'));
+      } else if (attribute === 'id') {
+        candidates = names.ids.map((name) => acCandidate(name, name, 'id del documento', 'id'));
+      } else if (attribute === 'target') {
+        candidates = ['_blank', '_self', '_parent', '_top']
+          .map((name) => acCandidate(name, name, 'destino de apertura', 'valor'));
+      } else if (attribute === 'rel') {
+        candidates = ['noopener', 'noreferrer', 'nofollow', 'external']
+          .map((name) => acCandidate(name, name, 'relación del enlace', 'valor'));
+      } else if (attribute === 'type') {
+        candidates = ['text', 'email', 'password', 'number', 'search', 'url', 'date', 'checkbox', 'radio', 'file', 'button', 'submit', 'hidden']
+          .map((name) => acCandidate(name, name, 'tipo de campo', 'valor'));
+      } else if (attribute === 'loading') {
+        candidates = ['lazy', 'eager'].map((name) => acCandidate(name, name, 'modo de carga', 'valor'));
+      } else if (attribute === 'method') {
+        candidates = ['get', 'post'].map((name) => acCandidate(name, name, 'método del formulario', 'valor'));
+      }
+      candidates = candidates.concat(wordCandidates(token, 'html', 5));
+    } else if (fragment.startsWith('/')) {
+      candidates = HTML_TAGS.map(([tag, detail]) => acCandidate(tag, `${tag}>`, detail, 'etiqueta'));
+    } else if (!/\s/.test(fragment)) {
+      candidates = HTML_TAGS.map(([tag, detail]) => {
+        const close = HTML_VOID_TAGS.has(tag) ? '' : `</${tag}>`;
+        return acCandidate(tag, `${tag}>${close}`, detail, 'etiqueta', tag.length);
+      });
+    } else {
+      candidates = HTML_ATTRIBUTES.map(([name, detail]) => {
+        if (HTML_BOOLEAN_ATTRIBUTES.has(name)) return acCandidate(name, name, detail, 'atributo');
+        return acCandidate(name, `${name}=""`, detail, 'atributo', name.length + 2);
+      });
+      candidates = candidates.concat(wordCandidates(token, 'html', 4));
+    }
+  } else {
+    if (!force && token.length < 2) return { items: [], start };
+    candidates = wordCandidates(token, 'html', 10);
+  }
+
+  return { items: mergeCandidates([candidates, wordCandidates(token, 'html', 5)], token, 12), start };
+}
+
+function cssCompletions(editor, force) {
+  const value = editor.value;
+  const caret = editor.selectionStart;
+  const { token, start, before } = wordRangeBefore(value, caret);
+  const after = value.slice(caret);
+  const lastOpen = before.lastIndexOf('{');
+  const lastClose = before.lastIndexOf('}');
+  const inBlock = lastOpen > lastClose;
+  const customProperties = documentCustomProperties();
+  const functions = CSS_FUNCTIONS.map(([name, detail, insert, caretOffset]) => acCandidate(
+    name, insert, detail, 'función', caretOffset
+  ));
+  let candidates = [];
+
+  if (inBlock) {
+    const declaration = before.slice(lastOpen + 1);
+    const colon = declaration.lastIndexOf(':');
+    const semicolon = declaration.lastIndexOf(';');
+    const inValue = colon > semicolon;
+    if (inValue) {
+      const propertyMatch = declaration.slice(0, colon).match(/([-\w]+)\s*$/);
+      const property = propertyMatch ? propertyMatch[1].toLowerCase() : '';
+      const hasSemicolon = /^\s*;/.test(after);
+      candidates = (CSS_VALUES[property] || []).map((valueText) => acCandidate(
+        valueText,
+        valueText + (hasSemicolon ? '' : ';'),
+        `valor de ${property || 'propiedad'}`,
+        'valor'
+      ));
+      candidates = candidates.concat(functions);
+      candidates = candidates.concat(customProperties.map((name) => acCandidate(
+        name, name, 'variable CSS del documento', 'variable'
+      )));
+      candidates = candidates.concat(['inherit', 'initial', 'unset', 'revert']
+        .map((name) => acCandidate(name, name, 'valor global', 'valor')));
+    } else {
+      if (!force && !token) return { items: [], start };
+      const hasColon = /^\s*:/.test(after);
+      candidates = CSS_PROPERTIES.map(([name, detail]) => acCandidate(
+        name,
+        hasColon ? name : `${name}: `,
+        detail,
+        'propiedad'
+      ));
+      candidates = candidates.concat(customProperties.map((name) => acCandidate(
+        name, hasColon ? name : `${name}: `, 'variable CSS del documento', 'variable'
+      )));
+    }
+  } else {
+    const names = documentNames();
+    const beforeToken = before.slice(0, caret - token.length);
+    const previous = beforeToken.slice(-1);
+    if (!force && !token && previous !== '.' && previous !== '#' && previous !== '@' && previous !== ':') {
+      return { items: [], start };
+    }
+    const atRules = CSS_AT_RULES.map(([name, detail, insert]) => acCandidate(
+      name.replace(/^@/, ''),
+      insert,
+      detail,
+      'at-rule'
+    ));
+    const pseudos = CSS_PSEUDO_CLASSES.map(([name, detail, insert, caretOffset]) => acCandidate(
+      name, insert || name, detail, 'pseudo', caretOffset
+    ));
+    if (previous === '.') {
+      candidates = names.classes.map((name) => acCandidate(name, name, 'clase del documento', 'clase'));
+    } else if (previous === '#') {
+      candidates = names.ids.map((name) => acCandidate(name, name, 'id del documento', 'id'));
+    } else if (previous === '@') {
+      candidates = atRules;
+    } else if (previous === ':') {
+      candidates = pseudos;
+    } else {
+      candidates = atRules
+        .concat(names.classes.map((name) => acCandidate(name, name, 'clase del documento', 'clase')))
+        .concat(names.ids.map((name) => acCandidate(name, name, 'id del documento', 'id')));
+    }
+  }
+
+  return { items: mergeCandidates([candidates, wordCandidates(token, 'css', 5)], token, 16), start };
+}
+
+function jsCompletions(editor, force) {
+  const value = editor.value;
+  const caret = editor.selectionStart;
+  const { token, start, before } = wordRangeBefore(value, caret);
+  const access = before.match(/([A-Za-z_$][\w$]*)\s*\.\s*([A-Za-z_$][\w$]*)?$/);
+  if (!force && !token && !access) return { items: [], start };
+  const owner = access ? access[1] : '';
+  const source = access ? (JS_MEMBERS[owner] || JS_MEMBER_WORDS) : JS_WORDS;
+  const candidates = source.map(([name, detail]) => acCandidate(
+    name,
+    name,
+    detail,
+    access ? (JS_MEMBERS[owner] ? `API de ${owner}` : 'propiedad') : 'JS'
+  ));
+  return { items: mergeCandidates([candidates, wordCandidates(token, 'js', 5)], token, 16), start };
+}
+
+function getCompletions(editor, lang, force) {
+  if (editor.selectionStart !== editor.selectionEnd) return null;
+  const result = lang === 'html'
+    ? htmlCompletions(editor, force)
+    : (lang === 'css' ? cssCompletions(editor, force) : jsCompletions(editor, force));
+  if (!result || !result.items.length) return null;
+  return result;
+}
+
+function hideAutocomplete() {
+  ac.editor = null;
+  ac.items = [];
+  ac.index = 0;
+  $('autocomplete').classList.add('hidden');
+}
+
+function charWidthFor(style) {
+  if (!acCanvas) acCanvas = document.createElement('canvas');
+  const context = acCanvas.getContext('2d');
+  context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const width = context.measureText('MMMMMMMMMM').width / 10;
+  return width || 7;
+}
+
+function placeAutocomplete() {
+  const editor = ac.editor;
+  if (!editor) return;
+  const popup = $('autocomplete');
+  const rect = editor.getBoundingClientRect();
+  const style = getComputedStyle(editor);
+  const lineHeight = parseFloat(style.lineHeight) || 20;
+  const charWidth = charWidthFor(style);
+  const before = editor.value.slice(0, editor.selectionStart);
+  const rows = before.split('\n');
+  const line = rows.length - 1;
+  const column = rows[line].replace(/\t/g, '  ').length;
+  const left = rect.left + (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.paddingLeft) || 0)
+    + column * charWidth - editor.scrollLeft;
+  let top = rect.top + (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.paddingTop) || 0)
+    + (line + 1) * lineHeight - editor.scrollTop;
+  const maxLeft = Math.max(8, window.innerWidth - popup.offsetWidth - 8);
+  popup.style.left = `${Math.min(Math.max(8, left), maxLeft)}px`;
+  if (top + popup.offsetHeight > window.innerHeight - 8) {
+    top = rect.top + (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.paddingTop) || 0)
+      + line * lineHeight - editor.scrollTop - popup.offsetHeight - 4;
+  }
+  popup.style.top = `${Math.max(8, top)}px`;
+}
+
+function renderAutocomplete() {
+  const list = $('autocomplete-list');
+  list.replaceChildren();
+  ac.items.forEach((item, index) => {
+    const row = document.createElement('div');
+    row.className = `autocomplete-item${index === ac.index ? ' active' : ''}`;
+    row.setAttribute('role', 'option');
+    row.setAttribute('aria-selected', String(index === ac.index));
+    const kind = document.createElement('span');
+    kind.className = 'autocomplete-kind';
+    kind.textContent = item.kind || 'texto';
+    const label = document.createElement('span');
+    label.className = 'autocomplete-label';
+    label.textContent = item.label;
+    const detail = document.createElement('span');
+    detail.className = 'autocomplete-detail';
+    detail.textContent = item.detail || '';
+    row.append(kind, label, detail);
+    row.addEventListener('mouseenter', () => {
+      ac.index = index;
+      for (const node of $$('.autocomplete-item', list)) node.classList.remove('active');
+      row.classList.add('active');
+    });
+    row.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      acceptAutocomplete(index);
+    });
+    list.appendChild(row);
+  });
+  const active = list.querySelector('.autocomplete-item.active');
+  if (active) active.scrollIntoView({ block: 'nearest' });
+}
+
+function showAutocomplete(editor, result) {
+  ac.editor = editor;
+  ac.items = result.items;
+  ac.index = 0;
+  ac.start = result.start;
+  renderAutocomplete();
+  $('autocomplete').classList.remove('hidden');
+  placeAutocomplete();
+}
+
+function updateAutocomplete(editor, lang, force) {
+  if (state.mode !== 'code') { hideAutocomplete(); return; }
+  const result = getCompletions(editor, lang, Boolean(force));
+  if (!result) { hideAutocomplete(); return; }
+  showAutocomplete(editor, result);
+}
+
+function moveAutocomplete(delta) {
+  if (!ac.items.length) return;
+  ac.index = (ac.index + delta + ac.items.length) % ac.items.length;
+  renderAutocomplete();
+  placeAutocomplete();
+}
+
+function acceptAutocomplete(index) {
+  const editor = ac.editor;
+  if (!editor) return false;
+  const item = ac.items[typeof index === 'number' ? index : ac.index];
+  if (!item) return false;
+  const caret = editor.selectionStart;
+  const start = ac.start;
+  editor.value = editor.value.slice(0, start) + item.insert + editor.value.slice(caret);
+  const nextCaret = start + item.caretOffset;
+  editor.selectionStart = editor.selectionEnd = nextCaret;
+  const lang = editor.dataset.lang || 'html';
+  hideAutocomplete();
+  onCodeInput(lang, editor.value);
+  editor.focus();
+  return true;
+}
+
+function handleAutocompleteKey(event, editor, lang) {
+  const wantsSuggestions = (event.ctrlKey || event.metaKey) && event.code === 'Space';
+  if (wantsSuggestions) {
+    event.preventDefault();
+    event.stopPropagation();
+    updateAutocomplete(editor, lang, true);
+    return;
+  }
+  if ($('autocomplete').classList.contains('hidden') || ac.editor !== editor) return;
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    event.stopPropagation();
+    moveAutocomplete(event.key === 'ArrowDown' ? 1 : -1);
+    return;
+  }
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && (event.key === 'Enter' || event.key === 'Tab')) {
+    event.preventDefault();
+    event.stopPropagation();
+    acceptAutocomplete();
+    return;
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    hideAutocomplete();
+    return;
+  }
+  if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) hideAutocomplete();
+}
+
+function bindAutocomplete(editor, lang) {
+  editor.dataset.lang = lang;
+  editor.addEventListener('input', () => updateAutocomplete(editor, lang));
+  editor.addEventListener('keydown', (event) => handleAutocompleteKey(event, editor, lang), true);
+  editor.addEventListener('click', hideAutocomplete);
+  editor.addEventListener('scroll', hideAutocomplete);
+  editor.addEventListener('blur', () => {
+    setTimeout(() => { if (document.activeElement !== editor) hideAutocomplete(); }, 0);
+  });
+}
+
+window.addEventListener('resize', hideAutocomplete);
+
+function onCodeInput(name, value) {
   state.code[name] = value;
-  const twin = $(`code-${name}`);
-  if (twin && twin.value !== value) twin.value = value;
-  updateGutters();
+  if (name === 'css') state.css = value;
+  else if (name === 'js') state.js = value;
+  updateGutter($(`code-${name}`));
   updateCodeInfo();
   updateConfigWarning();
   schedulePreview();
@@ -1499,42 +2171,6 @@ function formatHtml(source) {
     if (/^<[^/!?][^>]*>$/.test(trimmed) && !voidTags.test(trimmed)) depth += 1;
     return output;
   }).join('\n');
-}
-
-function insertSnippet(key) {
-  if (state.mode !== 'code') {
-    setMode('code');
-  }
-  const snippet = SNIPPETS[key];
-  if (!snippet) return;
-  pushHistory();
-  if (key === 'starter' || key === 'blank') {
-    state.code.html = snippet.html;
-    state.code.css = snippet.css;
-    state.code.js = snippet.js;
-    state.css = snippet.css;
-    state.js = snippet.js;
-    $('code-html').value = snippet.html;
-    $('code-css').value = snippet.css;
-    $('code-js').value = snippet.js;
-    $('css-editor').value = snippet.css;
-    $('js-editor').value = snippet.js;
-    setCodeDoc('html');
-  } else {
-    const textarea = $('code-html');
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    textarea.value = textarea.value.slice(0, start) + snippet + textarea.value.slice(end);
-    state.code.html = textarea.value;
-    textarea.focus();
-    textarea.selectionStart = textarea.selectionEnd = start + snippet.length;
-  }
-  setCodeDoc(codeDoc);
-  updateGutters();
-  updateCodeInfo();
-  schedulePreview();
-  scheduleSave();
-  setStatus('Fragmento insertado.');
 }
 
 function setMode(mode, options = {}) {
@@ -1568,8 +2204,7 @@ function updateModeUI() {
   $('btn-mode-code').classList.toggle('active', state.mode === 'code');
   $('visual-pane').classList.toggle('hidden', state.mode !== 'visual');
   $('code-pane').classList.toggle('hidden', state.mode !== 'code');
-  $('palette-panel').classList.toggle('hidden', state.mode !== 'visual');
-  $('snippet-panel').classList.toggle('hidden', state.mode !== 'code');
+  hideAutocomplete();
   $('mode-state').textContent = state.mode === 'code' ? 'Código' : 'Bloques';
 }
 
@@ -1582,13 +2217,12 @@ function validateProject() {
   if (!ID_PATTERN.test(c.id || '')) return 'El id debe tener 2–64 caracteres: minúsculas, números y guiones.';
   if (!String(c.name || '').trim()) return 'El nombre del paquete no puede estar vacío.';
   if (!/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(String(c.version || ''))) return 'La versión debe parecerse a 1.0.0.';
-  if (!Array.isArray(c.cloves) || !c.cloves.length) return 'Declara al menos un diente.';
+  if (!Array.isArray(c.cloves) || !c.cloves.length) c.cloves = DEFAULT_CLOVES.slice();
   for (const clove of c.cloves) {
     if (!CLOVE_ID_PATTERN.test(clove)) return `Diente inválido: ${clove} (usa minúsculas, números y guiones, 2–64 chars).`;
   }
   const unknown = (c.permissions || []).filter((p) => !KNOWN_PERMISSIONS.includes(p));
   if (unknown.length) return `Permiso desconocido: ${unknown.join(', ')}.`;
-  if ((c.permissions || []).includes('read:dom') && !c.cloves.length) return 'read:dom requiere al menos un diente.';
   return null;
 }
 
@@ -1649,7 +2283,10 @@ function applyProject(data) {
     type: saved.type || 'capsule',
     version: saved.version || '1.0.0',
     name: saved.name || 'Mi cápsula',
-    cloves: Array.isArray(saved.cloves) ? saved.cloves.filter((c) => typeof c === 'string' && CLOVE_ID_PATTERN.test(c)) : [],
+    cloves: Array.isArray(saved.cloves)
+      ? (saved.cloves.filter((c) => typeof c === 'string' && CLOVE_ID_PATTERN.test(c))
+        .concat(DEFAULT_CLOVES).filter((c, i, arr) => arr.indexOf(c) === i))
+      : DEFAULT_CLOVES.slice(),
     permissions: Array.isArray(saved.permissions) ? saved.permissions.filter((p) => KNOWN_PERMISSIONS.includes(p)) : [],
     entry: 'index.html',
     hooks: saved.hooks || {}
@@ -1774,40 +2411,92 @@ function readKeyFile(file) {
 // Enlaces de eventos
 // ---------------------------------------------------------------------------
 
-function bindPalette() {
-  const palette = $('palette');
-  palette.addEventListener('click', (event) => {
-    const item = event.target.closest('.palette-item');
-    if (item) addElement(item.dataset.type);
-  });
-
-  const filter = (inputId, rootId, selector) => {
-    const query = $(inputId).value.trim().toLowerCase();
-    for (const item of $$(`#${rootId} ${selector}`)) {
-      item.classList.toggle('hidden', Boolean(query) && !item.textContent.toLowerCase().includes(query));
-    }
-  };
-  $('palette-search').addEventListener('input', () => filter('palette-search', 'palette', '.palette-item'));
-  $('snippet-search').addEventListener('input', () => filter('snippet-search', 'snippet-panel', '.snippet'));
+function toggleAddMenu(open) {
+  const menu = $('add-menu');
+  const button = $('btn-add');
+  const show = typeof open === 'boolean' ? open : menu.classList.contains('hidden');
+  menu.classList.toggle('hidden', !show);
+  button.setAttribute('aria-expanded', String(show));
+  if (show) {
+    $('add-menu-search').value = '';
+    filterAddMenu('');
+    setTimeout(() => $('add-menu-search').focus(), 0);
+  }
 }
 
-function buildPalette() {
-  const palette = $('palette');
-  palette.replaceChildren();
+function filterAddMenu(query) {
+  const needle = String(query || '').trim().toLowerCase();
+  for (const item of $$('#add-menu-list .add-menu-item')) {
+    item.classList.toggle('hidden', Boolean(needle) && !item.textContent.toLowerCase().includes(needle));
+  }
+  for (const group of $$('#add-menu-list .add-menu-group')) {
+    let sibling = group.nextElementSibling;
+    let visible = false;
+    while (sibling && !sibling.classList.contains('add-menu-group')) {
+      if (!sibling.classList.contains('hidden')) { visible = true; break; }
+      sibling = sibling.nextElementSibling;
+    }
+    group.classList.toggle('hidden', !visible);
+  }
+  const empty = $('add-menu-list').querySelector('.add-menu-empty');
+  const hasVisible = $$('#add-menu-list .add-menu-item').some((item) => !item.classList.contains('hidden'));
+  if (empty) empty.classList.toggle('hidden', hasVisible);
+}
+
+function buildAddMenu() {
+  const list = $('add-menu-list');
+  list.replaceChildren();
   for (const group of PALETTE) {
-    const heading = document.createElement('h3');
+    const heading = document.createElement('div');
+    heading.className = 'add-menu-group';
     heading.textContent = group.group;
-    palette.appendChild(heading);
+    list.appendChild(heading);
     for (const [type, label] of group.items) {
       const item = document.createElement('button');
       item.type = 'button';
-      item.className = 'palette-item';
-      item.draggable = true;
+      item.className = 'add-menu-item';
       item.dataset.type = type;
-      item.textContent = `+ ${label}`;
-      palette.appendChild(item);
+      item.setAttribute('role', 'menuitem');
+      item.textContent = label;
+      list.appendChild(item);
     }
   }
+  const empty = document.createElement('div');
+  empty.className = 'add-menu-empty hidden';
+  empty.textContent = 'No hay piezas que coincidan.';
+  list.appendChild(empty);
+}
+
+function bindAddMenu() {
+  buildAddMenu();
+  $('btn-add').addEventListener('click', (event) => {
+    event.stopPropagation();
+    toggleAddMenu();
+  });
+  $('add-menu-list').addEventListener('click', (event) => {
+    const item = event.target.closest('.add-menu-item');
+    if (!item) return;
+    addElement(item.dataset.type);
+    toggleAddMenu(false);
+  });
+  $('add-menu-search').addEventListener('input', (event) => filterAddMenu(event.target.value));
+  $('add-menu-search').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      const first = $$('#add-menu-list .add-menu-item').find((item) => !item.classList.contains('hidden'));
+      if (first) {
+        addElement(first.dataset.type);
+        toggleAddMenu(false);
+      }
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      toggleAddMenu(false);
+      $('btn-add').focus();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('.add-wrap')) toggleAddMenu(false);
+  });
 }
 
 function bindConfig() {
@@ -1833,16 +2522,6 @@ function bindConfig() {
   }
   $('cfg-js').addEventListener('change', () => { pushHistory(); updateJsPermission(); });
 
-  for (const [name, id] of [['css', 'css-editor'], ['js', 'js-editor']]) {
-    const editor = $(id);
-    editor.addEventListener('focus', () => pushHistory(), { once: true });
-    editor.addEventListener('input', (event) => onInspectorCodeInput(name, event.target.value));
-    editor.addEventListener('scroll', () => {
-      const gutter = editor.parentElement.querySelector('.gutter');
-      if (gutter) gutter.scrollTop = editor.scrollTop;
-    });
-  }
-
   for (const name of ['html', 'css', 'js']) {
     const editor = $(`code-${name}`);
     editor.addEventListener('focus', () => pushHistory(), { once: true });
@@ -1861,18 +2540,17 @@ function bindConfig() {
       editor.selectionStart = editor.selectionEnd = start + insert.length;
       onCodeInput(name, editor.value);
     });
+    bindAutocomplete(editor, name);
   }
 }
 
 function bindTabs() {
-  for (const tab of $$('.tab')) {
+  for (const tab of $$('.code-tab')) {
     tab.addEventListener('click', () => {
-      for (const other of $$('.tab')) other.classList.toggle('active', other === tab);
-      for (const panel of $$('.tab-panel')) panel.classList.toggle('hidden', panel.id !== `tab-${tab.dataset.tab}`);
-      updateGutters();
+      hideAutocomplete();
+      setCodeDoc(tab.dataset.doc);
     });
   }
-  for (const tab of $$('.code-tab')) tab.addEventListener('click', () => setCodeDoc(tab.dataset.doc));
 }
 
 function bindToolbar() {
@@ -1880,18 +2558,18 @@ function bindToolbar() {
     const wrap = $('preview-wrap');
     wrap.classList.toggle('hidden');
     if (!wrap.classList.contains('hidden')) {
-      $('preview').srcdoc = buildDocument();
+      $('preview').srcdoc = buildPreviewDocument();
       setStatus('Vista previa activada.');
     }
   });
-  $('preview-reload').addEventListener('click', () => { $('preview').srcdoc = buildDocument(); });
+  $('preview-reload').addEventListener('click', () => { $('preview').srcdoc = buildPreviewDocument(); });
   $('preview-width').addEventListener('click', () => {
     const stage = document.querySelector('.preview-stage');
     const phone = stage.classList.toggle('phone');
     $('preview-width').textContent = phone ? '▯ Móvil' : '▭ Escritorio';
   });
   $('preview-open').addEventListener('click', () => {
-    const blob = new Blob([buildDocument()], { type: 'text/html' });
+    const blob = new Blob([buildPreviewDocument()], { type: 'text/html' });
     const url = URL.createObjectURL(blob);
     window.open(url, '_blank', 'noopener');
     setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -2006,10 +2684,15 @@ function bindToolbar() {
     $('remember-mode').checked = Boolean(localStorage.getItem(MODE_KEY));
     $('welcome').classList.remove('hidden');
   });
-  $('btn-add-clove').addEventListener('click', addCustomClove);
-  $('cfg-custom-clove').addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') { event.preventDefault(); addCustomClove(); }
+
+  $('btn-settings').addEventListener('click', () => {
+    const panel = $('settings-panel');
+    panel.classList.toggle('collapsed');
+    if (!panel.classList.contains('collapsed')) $('settings-details').open = true;
   });
+
+  $('props-close').addEventListener('click', closeProps);
+  $('props').addEventListener('click', (event) => { if (event.target === $('props')) closeProps(); });
 
   for (const card of $$('.mode-card')) {
     card.addEventListener('click', () => {
@@ -2024,8 +2707,6 @@ function bindToolbar() {
       setStatus(mode === 'code' ? 'Modo código puro activado.' : 'Modo arrastrar y soltar activado.');
     });
   }
-
-  for (const button of $$('.snippet')) button.addEventListener('click', () => insertSnippet(button.dataset.snippet));
 }
 
 function bindKeyboard() {
@@ -2036,6 +2717,8 @@ function bindKeyboard() {
     const typing = node && (['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName) || node.isContentEditable);
 
     if (key === 'escape') {
+      if (!$('add-menu').classList.contains('hidden')) { toggleAddMenu(false); return; }
+      if (!$('props').classList.contains('hidden')) { closeProps(); return; }
       if (!$('sign').classList.contains('hidden')) { $('sign').classList.add('hidden'); return; }
       if (!$('help').classList.contains('hidden')) { $('help').classList.add('hidden'); return; }
       if (state.mode === 'visual' && !typing) selectEl(null);
@@ -2044,7 +2727,7 @@ function bindKeyboard() {
     }
     if (mod && key === 'enter') {
       event.preventDefault();
-      $('preview').srcdoc = buildDocument();
+      $('preview').srcdoc = buildPreviewDocument();
       if ($('preview-wrap').classList.contains('hidden')) $('btn-preview').click();
       setStatus('Vista previa actualizada.');
       return;
@@ -2069,8 +2752,6 @@ function bindKeyboard() {
 
 function renderAll() {
   syncConfig();
-  $('css-editor').value = state.css;
-  $('js-editor').value = state.js;
   $('code-html').value = state.code.html || '';
   $('code-css').value = state.code.css || state.css;
   $('code-js').value = state.code.js || state.js;
@@ -2099,13 +2780,14 @@ function restoreAutosave() {
 }
 
 function init() {
-  buildPalette();
-  bindPalette();
+  bindAddMenu();
   bindConfig();
   bindTabs();
   bindToolbar();
   bindDragAndDrop();
   bindKeyboard();
+
+  if (window.innerWidth < 900) $('settings-panel').classList.add('collapsed');
 
   const recovered = restoreAutosave();
   setCodeDoc('html');

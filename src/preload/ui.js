@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('garlic', {
   getState: () => ipcRenderer.invoke('state:get'),
+  setTheme: (theme) => ipcRenderer.invoke('theme:set', theme),
   openMenu: (anchor) => ipcRenderer.invoke('menu:open', anchor),
   activateClove: (id) => ipcRenderer.invoke('clove:activate', id),
   newTab: (cloveId, url) => ipcRenderer.invoke('tab:new', cloveId, url),
@@ -30,6 +31,10 @@ contextBridge.exposeInMainWorld('garlic', {
   downloadsRetry: (id) => ipcRenderer.invoke('downloads:retry', id),
   downloadsRemove: (id) => ipcRenderer.invoke('downloads:remove', id),
   downloadsClear: () => ipcRenderer.invoke('downloads:clear'),
+  radioytStatus: () => ipcRenderer.invoke('radioyt:status'),
+  radioytStart: () => ipcRenderer.invoke('radioyt:start'),
+  radioytInfo: (id) => ipcRenderer.invoke('radioyt:info', id),
+  radioytSearch: (query, limit) => ipcRenderer.invoke('radioyt:search', query, limit),
   peel: (level) => ipcRenderer.invoke('peel:set', level),
   classify: (url) => ipcRenderer.invoke('classify:get', url),
   setOverride: (domain, cloveId) => ipcRenderer.invoke('override:set', domain, cloveId),

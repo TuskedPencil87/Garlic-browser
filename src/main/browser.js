@@ -2,7 +2,7 @@
 
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { WebContentsView, BrowserView, session } = require('electron');
+const { WebContentsView, BrowserView, session, nativeTheme } = require('electron');
 const { normalizeUrl } = require('./config');
 const { classify } = require('./classification');
 const { allows } = require('./permissions');
@@ -11,7 +11,7 @@ const peel = require('./peel');
 const ViewClass = WebContentsView || BrowserView;
 const NEWTAB_URL = pathToFileURL(path.join(__dirname, '..', 'ui', 'newtab.html')).href;
 // Mantiene viva la pestaña actual y la anterior para cambios rápidos. El resto
-// se duerme: cada vista es un renderizador completo de Chromium.
+// se duerme: cada vista es un renderizador completo de Electron.
 const MAX_LIVE_VIEWS = 2;
 
 class BrowserManager {
@@ -31,6 +31,7 @@ class BrowserManager {
     this.downloadSessionHook = () => {};
     this.capsuleSessions = new Set();
     this.liveCounter = 0;
+    this.theme = 'light';
   }
 
   sessionFor(cloveId) {
@@ -178,6 +179,29 @@ class BrowserManager {
     return null;
   }
 
+  isNewTab(entry) {
+    if (!entry || !entry.view || entry.view.webContents.isDestroyed()) return false;
+    return entry.view.webContents.getURL() === NEWTAB_URL || entry.tab.url === NEWTAB_URL;
+  }
+
+  resolvedTheme() {
+    if (this.theme === 'system') return nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+    return this.theme === 'dark' || this.theme === 'sepia' ? this.theme : 'light';
+  }
+
+  applyThemeToEntry(entry) {
+    if (!this.isNewTab(entry)) return;
+    const theme = this.resolvedTheme();
+    entry.view.webContents.executeJavaScript(
+      `document.documentElement.dataset.theme = ${JSON.stringify(theme)};`
+    ).catch(() => {});
+  }
+
+  setTheme(theme) {
+    this.theme = theme === 'dark' || theme === 'sepia' || theme === 'system' ? theme : 'light';
+    for (const entry of this.views.values()) this.applyThemeToEntry(entry);
+  }
+
   buildView(entry) {
     const tab = entry.tab;
     const previousHistory = entry.history;
@@ -235,6 +259,7 @@ class BrowserManager {
     wc.on('did-finish-load', () => {
       if (!isLive()) return;
       this.applyPeel(id, tab.peelLevel, false);
+      this.applyThemeToEntry(entry);
       this.save();
       this.onChange();
     });

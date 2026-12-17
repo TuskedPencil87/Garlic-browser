@@ -1,10 +1,20 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
 let current = null;
 let activeReview = null;
 let editingRuleId = null;
 let addressDisplayed = '';
+
+function resolveTheme(theme) {
+  if (theme === 'system') return systemTheme.matches ? 'dark' : 'light';
+  return theme === 'dark' || theme === 'sepia' ? theme : 'light';
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = resolveTheme(theme);
+}
 
 // Estado del explorador de archivos (historial local al panel).
 let fsHistory = [];
@@ -16,6 +26,19 @@ let fsRootList = [];
 let fsMessage = '';
 let fsMessageError = false;
 let selectedDownloadId = null;
+
+// Estado de RadioYT: la cola vive en el renderer y el audio se sirve desde el
+// proceso principal en http://127.0.0.1:8751 (sin connect-src en la UI).
+const RADIOYT_SETTINGS_KEY = 'garlic.radioyt.settings.v1';
+const RADIOYT_REPEAT_MODES = ['off', 'one', 'all'];
+const radioyt = {
+  base: '',
+  tracks: [],
+  index: -1,
+  volume: 80,
+  repeat: 'off',
+  token: 0
+};
 
 function openReview(review) {
   activeReview = review;
@@ -161,6 +184,7 @@ function renderPanel() {
 async function openPanel() {
   if (filesPanelOpen()) closeFilesPanel();
   if (downloadsPanelOpen()) closeDownloadsPanel();
+  closeRadioYTPanel();
   await garlic.overlay('rules', true);
   $('panel').classList.remove('hidden');
   renderPanel();
@@ -328,6 +352,7 @@ async function loadFilesRoots() {
 
 async function openFilesPanel() {
   if (downloadsPanelOpen()) closeDownloadsPanel();
+  closeRadioYTPanel();
   if (!$('panel').classList.contains('hidden')) await closePanel();
   await garlic.fsPanel(true);
   $('files-panel').classList.remove('hidden');
@@ -372,7 +397,8 @@ function bindFiles() {
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || activeReview) return;
-    if (downloadsPanelOpen()) closeDownloadsPanel();
+    if (radioytPanelOpen()) closeRadioYTPanel();
+    else if (downloadsPanelOpen()) closeDownloadsPanel();
     else if (filesPanelOpen()) closeFilesPanel();
     else if (!$('panel').classList.contains('hidden')) closePanel();
   });
@@ -551,6 +577,7 @@ function pathBasename(file) {
 
 async function openDownloadsPanel() {
   if (filesPanelOpen()) closeFilesPanel();
+  closeRadioYTPanel();
   if (!$('panel').classList.contains('hidden')) await closePanel();
   await garlic.downloadsPanel(true);
   $('downloads-panel').classList.remove('hidden');
@@ -601,6 +628,7 @@ function bindDownloads() {
 
 function render(state) {
   current = state;
+  applyTheme(state.theme);
   const railCollapsed = Boolean(state.railCollapsed);
   document.body.classList.toggle('rail-collapsed', railCollapsed);
   $('rail-toggle').textContent = railCollapsed ? '⟩' : '⟨';
@@ -703,12 +731,397 @@ function render(state) {
   renderDownloads(state);
 }
 
+// ---------------------------------------------------------------------------
+// RadioYT (audio de YouTube en el panel lateral)
+// ---------------------------------------------------------------------------
+
+function radioytPanelOpen() {
+  return !$('radioyt-panel').classList.contains('hidden');
+}
+
+function radioytStatus(text, error = false) {
+  const node = $('radioyt-status');
+  node.textContent = text || '';
+  node.classList.toggle('error', Boolean(error));
+}
+
+function radioytFormatTime(seconds) {
+  const value = Number(seconds);
+  if (!Number.isFinite(value) || value < 0) return '--:--';
+  const total = Math.floor(value);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = String(total % 60).padStart(2, '0');
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${secs}` : `${minutes}:${secs}`;
+}
+
+function radioytLoadSettings() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RADIOYT_SETTINGS_KEY) || '{}');
+    const volume = Number(raw.volume);
+    radioyt.volume = Number.isFinite(volume) ? Math.max(0, Math.min(100, Math.round(volume))) : 80;
+    radioyt.repeat = RADIOYT_REPEAT_MODES.includes(raw.repeat) ? raw.repeat : 'off';
+    if (typeof raw.lastQuery === 'string') $('radioyt-query').value = raw.lastQuery;
+  } catch (_error) {
+    // Sin ajustes guardados: valores por defecto.
+  }
+}
+
+function radioytSaveSettings() {
+  try {
+    localStorage.setItem(RADIOYT_SETTINGS_KEY, JSON.stringify({
+      volume: radioyt.volume,
+      repeat: radioyt.repeat,
+      lastQuery: $('radioyt-query') ? $('radioyt-query').value : ''
+    }));
+  } catch (_error) {
+    // localStorage puede estar desactivado; la reproducción no depende de él.
+  }
+}
+
+function radioytCurrentTrack() {
+  return radioyt.tracks[radioyt.index] || null;
+}
+
+function radioytRenderResults() {
+  const list = $('radioyt-results');
+  list.textContent = '';
+  if (!radioyt.tracks.length) {
+    const empty = document.createElement('div');
+    empty.className = 'radioyt-empty';
+    empty.textContent = 'Busca un tema y elige un resultado para escuchar solo el audio.';
+    list.appendChild(empty);
+    return;
+  }
+  radioyt.tracks.forEach((track, index) => {
+    const row = document.createElement('button');
+    row.type = 'button';
+    const selected = index === radioyt.index;
+    row.className = `radioyt-track${selected ? ' selected' : ''}`;
+    row.title = track.title;
+    row.setAttribute('aria-selected', selected ? 'true' : 'false');
+    row.addEventListener('click', () => radioytSelect(index));
+    row.addEventListener('dblclick', () => radioytPlay(index));
+
+    const number = document.createElement('span');
+    number.className = 'radioyt-track-index';
+    number.textContent = String(index + 1);
+
+    const body = document.createElement('span');
+    body.className = 'radioyt-track-body';
+    const title = document.createElement('span');
+    title.className = 'radioyt-track-title';
+    title.textContent = track.title;
+    const meta = document.createElement('span');
+    meta.className = 'radioyt-track-meta';
+    meta.textContent = track.channel || 'YouTube';
+    body.appendChild(title);
+    body.appendChild(meta);
+
+    const length = document.createElement('span');
+    length.className = 'radioyt-track-length';
+    length.textContent = radioytFormatTime(track.duration);
+
+    row.appendChild(number);
+    row.appendChild(body);
+    row.appendChild(length);
+    list.appendChild(row);
+  });
+}
+
+function radioytSelect(index) {
+  if (index < 0 || index >= radioyt.tracks.length) return;
+  radioyt.index = index;
+  radioytRenderResults();
+  radioytUpdateNowPlaying();
+  radioytStatus(`Seleccionado: ${radioytCurrentTrack().title}. Pulsa ▶ o doble clic para escuchar solo el audio.`);
+}
+
+function radioytUpdateNowPlaying() {
+  const track = radioytCurrentTrack();
+  $('radioyt-title').textContent = track ? track.title : 'Nada en reproducción';
+  $('radioyt-channel').textContent = track ? track.channel : '';
+  $('radioyt-duration').textContent = radioytFormatTime(track ? track.duration : 0);
+  const art = $('radioyt-art');
+  if (track && radioyt.base) art.src = `${radioyt.base}/thumb?id=${track.id}`;
+  else art.removeAttribute('src');
+}
+
+function radioytUpdateControls() {
+  const audio = $('radioyt-audio');
+  const playing = !audio.paused;
+  $('radioyt-play').textContent = playing ? '❚❚' : '▶';
+  $('radioyt-play').title = playing ? 'Pausar (Espacio)' : 'Reproducir (Espacio)';
+  const button = $('radioyt-repeat');
+  const labels = { off: 'desactivada', one: 'una pista', all: 'todas las pistas' };
+  button.textContent = radioyt.repeat === 'one' ? '↻1' : '↻';
+  button.title = `Repetición: ${labels[radioyt.repeat]} (R)`;
+  button.classList.toggle('active', radioyt.repeat !== 'off');
+}
+
+function radioytSetStatusForEngine(engine) {
+  if (engine && engine.ok) {
+    $('radioyt-engine').textContent = `yt-dlp ${engine.version} · ${engine.source}`;
+  } else {
+    $('radioyt-engine').textContent = 'yt-dlp no disponible';
+  }
+}
+
+async function radioytEnsure() {
+  if (radioyt.base) return true;
+  radioytStatus('Preparando el motor de audio…');
+  let result;
+  try {
+    result = await garlic.radioytStart();
+  } catch (error) {
+    radioytStatus(`No se pudo iniciar RadioYT: ${error.message}`, true);
+    return false;
+  }
+  if (!result || !result.ok) {
+    radioytStatus(result && result.error ? result.error : 'No se pudo iniciar RadioYT.', true);
+    return false;
+  }
+  const base = result.base;
+  let engine = null;
+  try {
+    engine = await garlic.radioytStatus();
+  } catch (_error) {
+    // Se muestra el estado sin motor.
+  }
+  radioytSetStatusForEngine(engine);
+  if (!engine || !engine.ok) {
+    radioytStatus(engine && engine.error ? engine.error : 'El motor de audio incluido no está disponible.', true);
+    return false;
+  }
+  radioyt.base = base;
+  radioytStatus('Listo. Busca un tema para empezar.');
+  return true;
+}
+
+async function radioytPlay(index) {
+  if (index < 0 || index >= radioyt.tracks.length) return;
+  radioyt.index = index;
+  radioytRenderResults();
+  radioytUpdateNowPlaying();
+  if (!(await radioytEnsure())) return;
+  const track = radioytCurrentTrack();
+  if (!track) return;
+  radioytStatus(`Obteniendo audio: ${track.title}…`);
+  let details;
+  try {
+    details = await garlic.radioytInfo(track.id);
+  } catch (error) {
+    details = { ok: false, error: error.message };
+  }
+  if (!details || !details.ok) {
+    radioytStatus(details && details.error ? details.error : 'No se pudo obtener el audio.', true);
+    return;
+  }
+  const audio = $('radioyt-audio');
+  audio.pause();
+  audio.src = `${radioyt.base}/stream?id=${encodeURIComponent(track.id)}`;
+  audio.load();
+  try {
+    await audio.play();
+    radioytStatus(`Reproduciendo: ${track.title}`);
+  } catch (error) {
+    radioytStatus(`No se pudo reproducir: ${error.message}`, true);
+  }
+  radioytUpdateControls();
+}
+
+async function radioytSearch(query) {
+  const text = String(query || '').trim();
+  if (!text) return;
+  if (!(await radioytEnsure())) return;
+
+  const token = ++radioyt.token;
+  radioytStatus('Buscando en YouTube…');
+  let result;
+  try {
+    result = await garlic.radioytSearch(text, 20);
+  } catch (error) {
+    result = { ok: false, error: error.message };
+  }
+  if (token !== radioyt.token) return;
+  if (!result || !result.ok) {
+    radioytStatus(result && result.error ? result.error : 'La búsqueda falló.', true);
+    return;
+  }
+
+  const keepId = radioytCurrentTrack() ? radioytCurrentTrack().id : null;
+  radioyt.tracks = Array.isArray(result.tracks) ? result.tracks : [];
+  radioyt.index = -1;
+  if (keepId) {
+    const found = radioyt.tracks.findIndex((track) => track.id === keepId);
+    if (found >= 0) radioyt.index = found;
+  }
+  radioytSaveSettings();
+  radioytRenderResults();
+  radioytUpdateNowPlaying();
+  radioytStatus(radioyt.tracks.length
+    ? `${radioyt.tracks.length} resultados. Elige uno para escucharlo.`
+    : 'Sin resultados para esa búsqueda.');
+}
+
+function radioytStep(direction) {
+  const count = radioyt.tracks.length;
+  if (!count) return;
+  const current = radioyt.index;
+  let next = (current < 0 ? (direction > 0 ? -1 : 0) : current) + direction;
+  if (next < 0) next = count - 1;
+  if (next >= count) next = 0;
+  radioytPlay(next);
+}
+
+function radioytTogglePlay() {
+  const audio = $('radioyt-audio');
+  if (!audio.getAttribute('src')) {
+    const index = radioyt.index >= 0 ? radioyt.index : 0;
+    if (radioyt.tracks.length) radioytPlay(index);
+    return;
+  }
+  if (audio.paused) {
+    audio.play().catch((error) => radioytStatus(`No se pudo reproducir: ${error.message}`, true));
+  } else {
+    audio.pause();
+  }
+}
+
+function radioytChangeVolume(delta) {
+  const value = Math.max(0, Math.min(100, radioyt.volume + delta));
+  radioyt.volume = value;
+  $('radioyt-volume').value = String(value);
+  $('radioyt-volume-label').textContent = `${value}%`;
+  $('radioyt-audio').volume = value / 100;
+  radioytSaveSettings();
+}
+
+function radioytCycleRepeat() {
+  const index = RADIOYT_REPEAT_MODES.indexOf(radioyt.repeat);
+  radioyt.repeat = RADIOYT_REPEAT_MODES[(index + 1) % RADIOYT_REPEAT_MODES.length];
+  radioytUpdateControls();
+  radioytSaveSettings();
+}
+
+async function openRadioYTPanel() {
+  if (filesPanelOpen()) closeFilesPanel();
+  if (downloadsPanelOpen()) closeDownloadsPanel();
+  if (!$('panel').classList.contains('hidden')) await closePanel();
+  garlic.overlay('radioyt', true);
+  $('radioyt-panel').classList.remove('hidden');
+
+  radioytLoadSettings();
+  $('radioyt-volume').value = String(radioyt.volume);
+  $('radioyt-volume-label').textContent = `${radioyt.volume}%`;
+  $('radioyt-audio').volume = radioyt.volume / 100;
+  radioytRenderResults();
+  radioytUpdateNowPlaying();
+  radioytUpdateControls();
+  await radioytEnsure();
+  $('radioyt-query').focus();
+}
+
+function closeRadioYTPanel() {
+  if (!radioytPanelOpen()) return;
+  $('radioyt-panel').classList.add('hidden');
+  $('radioyt-audio').pause();
+  garlic.overlay('radioyt', false);
+  radioytSaveSettings();
+}
+
+function bindRadioYT() {
+  const audio = $('radioyt-audio');
+  $('radioyt-close').addEventListener('click', closeRadioYTPanel);
+  $('radioyt-search-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    radioytSearch($('radioyt-query').value);
+  });
+  $('radioyt-play').addEventListener('click', radioytTogglePlay);
+  $('radioyt-prev').addEventListener('click', () => radioytStep(-1));
+  $('radioyt-next').addEventListener('click', () => radioytStep(1));
+  $('radioyt-repeat').addEventListener('click', radioytCycleRepeat);
+
+  $('radioyt-volume').addEventListener('input', (event) => {
+    radioyt.volume = Number(event.target.value);
+    $('radioyt-volume-label').textContent = `${radioyt.volume}%`;
+    audio.volume = radioyt.volume / 100;
+    radioytSaveSettings();
+  });
+  $('radioyt-seek').addEventListener('input', (event) => {
+    if (!audio.duration || !Number.isFinite(audio.duration)) return;
+    audio.currentTime = Number(event.target.value) / 1000 * audio.duration;
+  });
+
+  audio.addEventListener('play', radioytUpdateControls);
+  audio.addEventListener('pause', radioytUpdateControls);
+  audio.addEventListener('timeupdate', () => {
+    $('radioyt-current').textContent = radioytFormatTime(audio.currentTime);
+    if (audio.duration && Number.isFinite(audio.duration)) {
+      $('radioyt-seek').value = String(Math.round(audio.currentTime / audio.duration * 1000));
+    }
+  });
+  audio.addEventListener('loadedmetadata', () => {
+    if (audio.duration && Number.isFinite(audio.duration)) {
+      $('radioyt-duration').textContent = radioytFormatTime(audio.duration);
+    }
+  });
+  audio.addEventListener('ended', () => {
+    if (radioyt.repeat === 'one') {
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+      return;
+    }
+    if (radioyt.index < 0) return;
+    if (radioyt.repeat === 'all' || radioyt.index < radioyt.tracks.length - 1) radioytStep(1);
+    else radioytStatus('Fin de la cola.');
+  });
+  audio.addEventListener('error', () => {
+    if (audio.error && audio.error.code) {
+      radioytStatus(`Error al reproducir el audio (código ${audio.error.code}).`, true);
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (!radioytPanelOpen() || activeReview) return;
+    const target = event.target;
+    const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+    if (event.key === '/' && !typing) {
+      event.preventDefault();
+      $('radioyt-query').focus();
+      return;
+    }
+    if (typing || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.code === 'Space') {
+      event.preventDefault();
+      radioytTogglePlay();
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 10);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      audio.currentTime = Math.max(0, audio.currentTime - 10);
+    } else if (event.key === '+' || event.key === '=') {
+      radioytChangeVolume(5);
+    } else if (event.key === '-' || event.key === '_') {
+      radioytChangeVolume(-5);
+    } else if (event.key === 'n' || event.key === 'N') {
+      radioytStep(1);
+    } else if (event.key === 'p' || event.key === 'P') {
+      radioytStep(-1);
+    } else if (event.key === 'r' || event.key === 'R') {
+      radioytCycleRepeat();
+    }
+  });
+}
+
 function runMenuAction(action) {
   if (action === 'install') garlic.requestInstall();
   else if (action === 'key') garlic.requestKey();
   else if (action === 'rules') openPanel();
   else if (action === 'files') openFilesPanel();
   else if (action === 'downloads') openDownloadsPanel();
+  else if (action === 'radioyt') openRadioYTPanel();
   else if (action === 'export') garlic.requestExport();
   else if (action === 'import') garlic.requestImport();
 }
@@ -739,6 +1152,7 @@ function bind() {
   });
   bindFiles();
   bindDownloads();
+  bindRadioYT();
   $('panel-close').addEventListener('click', closePanel);
   $('rules-reset').addEventListener('click', () => {
     resetRuleForm();
@@ -787,6 +1201,9 @@ function bind() {
     runMenuAction(action);
   });
   garlic.getState().then(render);
+  systemTheme.addEventListener('change', () => {
+    if (current && current.theme === 'system') applyTheme('system');
+  });
 }
 
 bind();

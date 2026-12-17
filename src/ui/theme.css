@@ -1,0 +1,61 @@
+/* Paletas de Garlic. Se cargan antes que styles.css y newtab.css.
+ * `data-theme` se aplica en <html>; `system` se resuelve a light/dark en JS.
+ */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f1ea;
+  --panel: #efece3;
+  --ink: #23251f;
+  --muted: #6f6d64;
+  --line: #d8d3c8;
+  --accent: #3f5d45;
+  --accent-ink: #ffffff;
+  --hover: #e5e1d6;
+  --selected: #e4ece5;
+  --field: #ffffff;
+  --danger: #b4473c;
+  --danger-ink: #ffffff;
+  --row-line: #ece9e1;
+  --shadow: rgba(35, 37, 31, 0.2);
+  --overlay: rgba(35, 37, 31, 0.35);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1b1f1b;
+  --panel: #232823;
+  --ink: #e9e7dd;
+  --muted: #a4a79c;
+  --line: #3a4038;
+  --accent: #9ccf9c;
+  --accent-ink: #142014;
+  --hover: #303730;
+  --selected: #334334;
+  --field: #171b17;
+  --danger: #e07a6e;
+  --danger-ink: #1c0f0d;
+  --row-line: #2d332d;
+  --shadow: rgba(0, 0, 0, 0.55);
+  --overlay: rgba(0, 0, 0, 0.6);
+}
+
+:root[data-theme="sepia"] {
+  color-scheme: light;
+  --bg: #f2e5c9;
+  --panel: #e9d9b9;
+  --ink: #3b2f20;
+  --muted: #7b6a52;
+  --line: #d3be98;
+  --accent: #8a5a2b;
+  --accent-ink: #fff8ec;
+  --hover: #dfcba6;
+  --selected: #e5d2aa;
+  --field: #fbf1dc;
+  --danger: #a3453c;
+  --danger-ink: #ffffff;
+  --row-line: #ddcaa7;
+  --shadow: rgba(59, 47, 32, 0.2);
+  --overlay: rgba(59, 47, 32, 0.4);
+}

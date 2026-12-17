@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: http://127.0.0.1:8751; media-src 'self' http://127.0.0.1:8751; connect-src 'none'; object-src 'none'; base-uri 'none'">
   <title>Garlic</title>
+  <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -16,7 +17,7 @@
       <button id="forward" title="Adelante">→</button>
       <button id="reload" title="Recargar">⟳</button>
       <button id="newtab" title="Nueva pestaña">+</button>
-      <button id="menu" title="Instalar, claves, reglas, archivos, descargas y Trenza" aria-haspopup="menu">Menú <span id="downloads-badge" class="badge hidden"></span></button>
+      <button id="menu" title="Instalar, claves, reglas, archivos, descargas, RadioYT y Trenza" aria-haspopup="menu">Menú <span id="downloads-badge" class="badge hidden"></span></button>
     </div>
     <input id="address" type="text" spellcheck="false" placeholder="Dirección">
     <div class="peel" title="Capas de pelado (Ctrl+Shift+P avanza, Ctrl+Shift+O retrocede)">
@@ -130,6 +131,45 @@
         <button id="downloads-open" title="Abrir el archivo descargado">Abrir</button>
         <button id="downloads-remove" title="Quitar del historial">×</button>
       </div>
+    </div>
+  </div>
+
+  <div id="radioyt-panel" class="hidden">
+    <div class="radioyt-inner">
+      <div class="radioyt-head">
+        <strong>RadioYT</strong>
+        <span id="radioyt-engine" class="radioyt-engine" title="Motor de búsqueda"></span>
+        <button id="radioyt-close" title="Cerrar panel">×</button>
+      </div>
+      <form id="radioyt-search-form" class="radioyt-search">
+        <input id="radioyt-query" type="search" placeholder="Buscar música en YouTube" spellcheck="false" aria-label="Buscar música">
+        <button type="submit">Buscar</button>
+      </form>
+      <div id="radioyt-status" class="radioyt-status">Selecciona un resultado y pulsa ▶ para escuchar solo el audio.</div>
+      <div id="radioyt-results" class="radioyt-list" role="listbox" aria-label="Resultados de YouTube"></div>
+      <div class="radioyt-player">
+        <div class="radioyt-now">
+          <img id="radioyt-art" alt="" width="38" height="38">
+          <div class="radioyt-now-text">
+            <strong id="radioyt-title">Nada en reproducción</strong>
+            <span id="radioyt-channel"></span>
+          </div>
+        </div>
+        <div class="radioyt-progress">
+          <span id="radioyt-current">0:00</span>
+          <input id="radioyt-seek" type="range" min="0" max="1000" value="0" aria-label="Posición de la pista">
+          <span id="radioyt-duration">0:00</span>
+        </div>
+        <div class="radioyt-controls">
+          <button id="radioyt-prev" title="Pista anterior (P)">⏮</button>
+          <button id="radioyt-play" class="radioyt-play" title="Reproducir o pausar el tema seleccionado (Espacio)">▶</button>
+          <button id="radioyt-next" title="Pista siguiente (N)">⏭</button>
+          <button id="radioyt-repeat" title="Repetición: desactivada">↻</button>
+          <input id="radioyt-volume" type="range" min="0" max="100" value="80" aria-label="Volumen">
+          <span id="radioyt-volume-label">80%</span>
+        </div>
+      </div>
+      <audio id="radioyt-audio" preload="none"></audio>
     </div>
   </div>
 

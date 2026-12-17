@@ -1,0 +1,36 @@
+Screen {
+    layout: vertical;
+}
+
+#search-row {
+    height: auto;
+    padding: 1 1 0 1;
+}
+
+#search-input {
+    width: 1fr;
+}
+
+#status {
+    height: 1;
+    padding: 0 2;
+    color: $text-muted;
+    overflow: hidden;
+}
+
+#results {
+    height: 1fr;
+    margin: 1 1;
+    border: round $primary-darken-2;
+}
+
+#player {
+    height: 4;
+    padding: 0 2;
+    background: $panel;
+    border-top: solid $primary-darken-2;
+}
+
+Footer {
+    background: $panel;
+}

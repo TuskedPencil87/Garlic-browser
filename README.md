@@ -38,15 +38,35 @@ node node_modules\electron\cli.js test\capsule-check.js
 node node_modules\electron\cli.js test\overlay-check.js
 node node_modules\electron\cli.js test\rules-check.js
 node node_modules\electron\cli.js test\download-check.js
+node node_modules\electron\cli.js test\radioyt-check.js
 ```
 
 Versión fijada: Electron 45.5.0.
 
 ## Menú superior
 
-Las acciones que no son navegación básica están agrupadas en el botón **Menú** de la barra superior: instalar paquetes `.clove`, añadir claves, reglas de clasificación, **añadir la página actual a un diente**, explorador de archivos, descargas y exportar/importar Trenzas. El menú se despliega sobre la página y mantiene la barra despejada; `Ctrl+J` sigue abriendo directamente el panel de descargas.
+Las acciones que no son navegación básica están agrupadas en el botón **Menú** de la barra superior: instalar paquetes `.clove`, añadir claves, reglas de clasificación, **añadir la página actual a un diente**, explorador de archivos, descargas, RadioYT y exportar/importar Trenzas. El menú se despliega sobre la página y mantiene la barra despejada; `Ctrl+J` sigue abriendo directamente el panel de descargas.
 
 La barra de dirección sigue la URL de la pestaña activa y se actualiza al navegar, retroceder, avanzar o cambiar de pestaña. Mientras escribes se respeta lo que hay en la casilla; `Esc` restaura la URL real y `Enter` navega y devuelve el control a la página.
+
+## Temas
+
+El submenú **Tema** del menú **Menú** permite elegir entre **Claro**, **Oscuro**, **Sepia** y **Sistema**:
+
+- **Claro** es la paleta original, con fondo papel y acento verde.
+- **Oscuro** invierte la interfaz para entornos con poca luz.
+- **Sepia** usa tonos cálidos para lectura prolongada.
+- **Sistema** sigue la preferencia de Windows o Linux y cambia en vivo cuando el sistema cambia de modo.
+
+La elección se guarda en `state.json` (`theme`) y se aplica a la barra, el rail, los paneles, las revisiones y la página de nueva pestaña. Las paletas viven en `src/ui/theme.css` y la lógica compartida en `src/main/themes.js`. La interfaz aplica el tema resolviendo `system` a claro u oscuro con `prefers-color-scheme`.
+
+## RadioYT
+
+El apartado **RadioYT…** del **Menú** abre un panel lateral con la versión web del reproductor de audio de YouTube: busca temas, muestra los resultados como cola y reproduce solo el audio. Haz clic en un resultado para seleccionarlo y pulsa **▶**, `Espacio` o doble clic para reproducirlo; los botones `⏮`/`⏭` recorren la cola. También hay pausa, salto ±10 s, volumen, repetición (desactivada / una pista / todas) y atajos de teclado (`/` buscar, `Espacio` pausar, `←`/`→` saltar, `+`/`-` volumen, `N`/`P` pista, `R` repetir, `Esc` cerrar). El volumen, la repetición y la última búsqueda se guardan en `localStorage`.
+
+No añade dependencias npm ni necesita Python, el proyecto `radioYT` ni su `.venv`: Garlic incluye los ejecutables oficiales de `yt-dlp` para Windows y Linux en `vendor/yt-dlp/` y los empaqueta fuera del `app.asar`. `src/main/radioyt.js` inicia un servidor HTTP solo en `127.0.0.1:8751` que proxea el stream de audio —con soporte de `Range` para saltar dentro de la pista— y las miniaturas; se apaga al cerrar Garlic. La interfaz usa las variables de tema de Garlic y no tiene permisos de nodo: toda la comunicación va por el bridge `garlic.radioyt*`. Si se define `YTDLP_PATH`, se usa ese ejecutable en lugar del incluido.
+
+Nota: Electron no reproduce HLS con el elemento `<audio>`. La resolución prueba varios clientes de yt-dlp para obtener URLs directas; las emisiones que solo ofrecen un manifiesto HLS (por ejemplo algunas radios en directo) muestran un aviso y deben abrirse con un reproductor HLS externo, como VLC.
 
 ## Compilación (Windows y Linux)
 
@@ -65,7 +85,7 @@ Salida:
 - `dist/Garlic-win32-x64/Garlic.exe`
 - `dist/Garlic-linux-x64/Garlic` (en Linux: `chmod +x Garlic`)
 
-El `app.asar` incluye solo `src/`, `package.json`, `scripts/` y `LICENSE`. No incluye claves, paquetes `.clove`, Trenzas, tests ni el creador. La primera compilación descarga el binario de Electron de cada plataforma (~100 MB). Para distribuir, basta comprimir la carpeta correspondiente. macOS no está configurado todavía.
+El `app.asar` incluye solo `src/`, `package.json`, `scripts/`, `LICENSE` y los ejecutables de `vendor/yt-dlp/` (estos últimos fuera del asar, en `resources/app.asar.unpacked/`, junto a su licencia). No incluye claves, paquetes `.clove`, Trenzas, tests ni el creador. La primera compilación descarga el binario de Electron de cada plataforma (~100 MB). Para distribuir, basta comprimir la carpeta correspondiente: RadioYT funciona sin instalar Python ni el proyecto `radioYT`. macOS no está configurado todavía.
 
 ## Paquetes `.clove`
 
@@ -156,10 +176,10 @@ El historial se guarda en `state.json` (máximo 100 entradas) y se captura en to
 ## Estructura
 
 ```
-src/main/      estado, clasificación, bloqueo, pestañas, paquetes, permisos, Trenza, archivos, descargas
+src/main/      estado, clasificación, bloqueo, pestañas, paquetes, permisos, Trenza, archivos, descargas, temas
 src/shared/    lector y escritor ZIP sin dependencias
 src/preload/   bridges seguro de la interfaz y de cápsulas
-src/ui/        interfaz mínima (barra, rail, revisión, reglas, explorador, descargas)
+src/ui/        interfaz mínima (barra, rail, revisión, reglas, explorador, descargas, paletas de tema)
 scripts/       generación de claves y empaquetado firmado
 tools/creador/ editor visual de páginas .clove y firmador (standalone)
 examples/      paquetes de ejemplo
