@@ -39,6 +39,7 @@ node node_modules\electron\cli.js test\overlay-check.js
 node node_modules\electron\cli.js test\rules-check.js
 node node_modules\electron\cli.js test\download-check.js
 node node_modules\electron\cli.js test\radioyt-check.js
+node node_modules\electron\cli.js test\doom-check.js
 ```
 
 Pinned version: Electron 45.5.0.
@@ -72,6 +73,17 @@ It adds no npm dependencies and needs neither Python, the `radioYT` project, nor
 
 Note: Electron cannot play HLS with the `<audio>` element. The resolver tries several yt-dlp clients to obtain direct URLs; streams that only offer an HLS manifest (for example some live radio stations) show a warning and should be opened with an external HLS player such as VLC.
 
+## DOOM, built into the browser
+
+Typing or searching **`DOOM day`** (case-insensitive, exact phrase) in the address bar or the new-tab search opens DOOM directly in a Garlic tab at `clove://doom/doom.html`. Nothing is downloaded and no external page is involved: the engine, the game data, and the UI are part of Garlic itself.
+
+- **Engine:** Linux DOOM 1.10 (id Software, 1997) compiled to WebAssembly with Emscripten, with custom shims for canvas rendering, Web Audio sound effects, and keyboard/pointer-lock input. Source, build script, and licenses live in `vendor/doom/`.
+- **Game data:** bundled Freedoom Phase 1 v0.13.0 (`freedoom1.wad.gz`, BSD-3-Clause) decompressed in memory on load. You can also use **Load your WAD…** to play an `IWAD` of your own or add a `PWAD` on top of Freedoom, and **Use Freedoom** to go back. Files stay in memory and are never uploaded.
+- **Controls:** `WASD`/arrows move, `Ctrl` or `Space` fire, `E` use, `Tab` automap, `Esc` menu and release the mouse. Click the canvas to capture the pointer.
+- **Limitations:** single-player; no music (Linux DOOM 1.10 only had SFX support), and savegames last until the tab is closed.
+
+The game page follows the **Language** setting (English/Spanish). To rebuild the WebAssembly engine after changing C sources, run `npm.cmd run build:doom` (requires Emscripten). Garlic itself remains MIT-licensed; the DOOM engine is distributed as a separate component under the DOOM Source Code License / GPL-2.0 (`vendor/doom/LICENSE.TXT`) and Freedoom under BSD-3-Clause (`vendor/doom/web/FREEDOOM-COPYING.txt`).
+
 ## Build (Windows and Linux)
 
 Produces **standalone executables**, with no installer, using `@electron/packager`:
@@ -89,7 +101,7 @@ Output:
 - `dist/Garlic-win32-x64/Garlic.exe`
 - `dist/Garlic-linux-x64/Garlic` (on Linux: `chmod +x Garlic`)
 
-The `app.asar` includes only `src/`, `package.json`, `scripts/`, `LICENSE`, and the `vendor/yt-dlp/` executables (the latter outside the asar, in `resources/app.asar.unpacked/`, along with their license). It does not include keys, `.clove` packages, Braids, tests, or the creator. The first build downloads the Electron binary for each platform (~100 MB). To distribute, simply compress the corresponding folder: RadioYT works without installing Python or the `radioYT` project. macOS is not configured yet.
+The `app.asar` includes only `src/`, `package.json`, `scripts/`, `LICENSE`, `vendor/yt-dlp/`, and `vendor/doom/` (the executables and the DOOM WebAssembly/WAD assets outside the asar, in `resources/app.asar.unpacked/`, along with their licenses). It does not include keys, `.clove` packages, Braids, tests, or the creator. The first build downloads the Electron binary for each platform (~100 MB). To distribute, simply compress the corresponding folder: RadioYT and DOOM work without installing Python, Emscripten, or the `radioYT` project. macOS is not configured yet.
 
 ## `.clove` packages
 
@@ -179,6 +191,8 @@ src/preload/   secure bridges for the interface and capsules
 src/ui/        minimal interface (bar, rail, review, rules, browser, downloads, theme palettes)
 scripts/       key generation and signed packaging
 tools/creador/ visual editor for .clove pages and signer (standalone)
+vendor/doom/   Linux DOOM 1.10 WebAssembly engine, Freedoom WAD, shims and licenses
+vendor/yt-dlp/ bundled yt-dlp executables for RadioYT
 examples/      example packages
 test/          automated checks and startup check
 ```

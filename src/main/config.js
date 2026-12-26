@@ -78,9 +78,36 @@ const BLOCK_LISTS = {
 };
 
 const SEARCH_BASE = 'https://duckduckgo.com/?q=';
+const DOOM_URL = 'clove://doom/doom.html';
 
 function searchUrl(query) {
   return `${SEARCH_BASE}${encodeURIComponent(String(query || '').trim())}`;
+}
+
+function isDoomQuery(query) {
+  return String(query || '').trim().replace(/\s+/g, ' ').toLowerCase() === 'doom day';
+}
+
+function doomLanguageUrl(language) {
+  return `${DOOM_URL}?lang=${language === 'es' ? 'es' : 'en'}`;
+}
+
+function localizeDoomUrl(url, language) {
+  const value = String(url || '');
+  return value === DOOM_URL || value.startsWith(`${DOOM_URL}?`)
+    ? doomLanguageUrl(language)
+    : value;
+}
+
+function doomUrlFromSearchUrl(url, language) {
+  try {
+    const parsed = new URL(String(url || ''));
+    if (!/^https?:$/.test(parsed.protocol)) return null;
+    if (parsed.hostname.toLowerCase().replace(/^www\./, '') !== 'duckduckgo.com') return null;
+    return isDoomQuery(parsed.searchParams.get('q')) ? doomLanguageUrl(language) : null;
+  } catch {
+    return null;
+  }
 }
 
 function normalizeUrl(input) {
@@ -91,7 +118,11 @@ function normalizeUrl(input) {
   if (/^localhost(:\d+)?(\/|$)/i.test(value)) return `http://${value}`;
   if (/^\[?\d+\.\d+\.\d+\.\d+\]?(:\d+)?(\/|$)/.test(value)) return `https://${value}`;
   if (/^[\w-]+(\.[\w-]+)+(:\d+)?(\/|$|\?)/.test(value) && !/\s/.test(value)) return `https://${value}`;
+  if (isDoomQuery(value)) return DOOM_URL;
   return searchUrl(value);
 }
 
-module.exports = { CLOVES, DEFAULT_RULES, BLOCK_LISTS, SEARCH_BASE, searchUrl, normalizeUrl };
+module.exports = {
+  CLOVES, DEFAULT_RULES, BLOCK_LISTS, SEARCH_BASE, DOOM_URL,
+  searchUrl, normalizeUrl, isDoomQuery, doomLanguageUrl, localizeDoomUrl, doomUrlFromSearchUrl
+};

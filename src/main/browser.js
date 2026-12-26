@@ -3,7 +3,7 @@
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { WebContentsView, BrowserView, session, nativeTheme } = require('electron');
-const { normalizeUrl } = require('./config');
+const { normalizeUrl, localizeDoomUrl, doomUrlFromSearchUrl } = require('./config');
 const { classify } = require('./classification');
 const { allows } = require('./permissions');
 const peel = require('./peel');
@@ -254,8 +254,9 @@ class BrowserManager {
 
     // Una cápsula solo ejecuta scripts si su manifiesto declara read:dom
     // en este diente. El bridge se inyecta únicamente en ese caso.
+    // `doom` es una cápsula integrada en el propio navegador.
     const pkg = capsule ? this.packageProvider(capsuleId) : null;
-    const canReadDom = allows(pkg, 'read:dom', tab.cloveId);
+    const canReadDom = capsuleId === 'doom' || allows(pkg, 'read:dom', tab.cloveId);
 
     const initialPeel = peel.clamp(Number.isInteger(tab.peelLevel) ? tab.peelLevel : 0);
     const peelSource = peel.preloadScript().replace('__GARLIC_INITIAL_LEVEL__', String(initialPeel));
@@ -323,7 +324,17 @@ class BrowserManager {
     });
 
     const maybeMoveForUrl = (event, navigatedUrl) => {
-      if (!isLive() || !/^https?:/i.test(navigatedUrl)) return;
+      if (!isLive()) return;
+      const doomTarget = doomUrlFromSearchUrl(navigatedUrl, this.state.language);
+      if (doomTarget) {
+        event.preventDefault();
+        entry.tab.url = doomTarget;
+        wc.loadURL(doomTarget);
+        this.save();
+        this.onChange();
+        return;
+      }
+      if (!/^https?:/i.test(navigatedUrl)) return;
       const result = classify(navigatedUrl, this.state);
       if (result.clove !== tab.cloveId && this.state.cloves.some((clove) => clove.id === result.clove)) {
         event.preventDefault();
@@ -378,7 +389,7 @@ class BrowserManager {
 
   createTab(cloveId, url = null, options = {}) {
     const id = `t${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
-    const targetUrl = url ? normalizeUrl(url) : NEWTAB_URL;
+    const targetUrl = url ? localizeDoomUrl(normalizeUrl(url), this.state.language) : NEWTAB_URL;
     const policy = this.policyFor(cloveId);
     const initialPeel = peel.clamp(Number.isInteger(options.peelLevel) ? options.peelLevel : policy.peelOnLoad || 0);
 
@@ -464,7 +475,7 @@ class BrowserManager {
     const entry = this.views.get(id);
     if (!entry || entry.tab.cloveId === cloveId) return null;
 
-    const url = urlOverride ? normalizeUrl(urlOverride) : entry.tab.url;
+    const url = urlOverride ? localizeDoomUrl(normalizeUrl(urlOverride), this.state.language) : entry.tab.url;
     const peelLevel = entry.tab.peelLevel;
     this.closeTab(id);
     const tab = this.createTab(cloveId, url, { peelLevel });
@@ -477,7 +488,7 @@ class BrowserManager {
   loadURL(id, url) {
     const entry = this.views.get(id);
     if (!entry) return;
-    entry.tab.url = normalizeUrl(url);
+    entry.tab.url = localizeDoomUrl(normalizeUrl(url), this.state.language);
     const view = this.ensureView(id);
     if (!view) return;
     view.webContents.loadURL(entry.tab.url);

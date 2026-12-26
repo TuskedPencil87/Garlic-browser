@@ -30,6 +30,9 @@ function shouldIgnore(filePath) {
   // Solo se distribuye lo que necesita la aplicación en tiempo de ejecución.
   // No hay dependencias en tiempo de ejecución: Electron viaja fuera del asar.
   if (/^node_modules(\/|$)/.test(relative)) return true;
+  // Del motor DOOM solo se distribuye lo que carga la cápsula en tiempo de
+  // ejecución; las fuentes C y el script de compilación se quedan fuera.
+  if (/^vendor\/doom\/(src|shims)(\/|$)|^vendor\/doom\/build\.js$/.test(relative)) return true;
   if (/^(test|tools|examples|dist|keys)(\/|$)/.test(relative)) return true;
   if (/(^|\/)\.git(\/|$)/.test(relative) || /(^|\/)node_modules\/\.bin(\/|$)/.test(relative)) return true;
   if (/\.(md|log|pem|clove|trenza)$/i.test(relative)) return true;
@@ -61,7 +64,9 @@ async function main() {
       prune: true,
       // Los ejecutables no pueden ejecutarse desde dentro del asar. El glob se
       // aplica a la ruta completa del archivo, por eso empieza con '**/'.
-      asar: { unpack: '**/vendor/yt-dlp/**' },
+      // El motor WebAssembly y el WAD de DOOM también se desempaquetan para que
+      // el protocolo clove:// pueda servirlos sin restricciones.
+      asar: { unpack: '**/vendor/{yt-dlp,doom}/**' },
       ignore: shouldIgnore
     });
 
@@ -72,6 +77,10 @@ async function main() {
       for (const binary of ['yt-dlp.exe', 'yt-dlp_linux']) {
         const file = path.join(output, 'resources', 'app.asar.unpacked', 'vendor', 'yt-dlp', binary);
         if (!fs.existsSync(file)) throw new Error(`Falta el yt-dlp incluido en ${output}: ${binary}`);
+      }
+      for (const asset of ['doom.html', 'doom.js', 'doom.wasm', 'doom-loader.js', 'freedoom1.wad.gz']) {
+        const file = path.join(output, 'resources', 'app.asar.unpacked', 'vendor', 'doom', 'web', asset);
+        if (!fs.existsSync(file)) throw new Error(`Falta el motor DOOM incluido en ${output}: ${asset}`);
       }
     }
   }

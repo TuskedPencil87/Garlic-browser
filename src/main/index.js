@@ -10,6 +10,7 @@ const { cleanDomain, cleanClove, cleanCloveName, createCloveId, validCloveIds } 
 
 const stateStore = require('./state');
 const { classify, hostOf } = require('./classification');
+const { localizeDoomUrl } = require('./config');
 const { setupBlocking } = require('./blocking');
 const { createPackageManager } = require('./packages');
 const files = require('./files');
@@ -19,6 +20,14 @@ const BrowserManager = require('./browser');
 const peel = require('./peel');
 const { THEMES, isTheme, themeLabel } = require('./themes');
 const { LANGUAGES, isLanguage, setLanguage: setI18nLanguage, t } = require('./i18n');
+
+// `clove://` sirve tanto paquetes firmados como el motor DOOM integrado.
+// Registrar el esquema como estándar y seguro permite cargar scripts, WASM y
+// recursos del mismo origen dentro de las cápsulas.
+protocol.registerSchemesAsPrivileged([{
+  scheme: 'clove',
+  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true }
+}]);
 
 // Windows usa el nombre y el AppUserModelID para agrupar la aplicación en el
 // administrador de tareas, la barra de tareas y las notificaciones. Se fijan
@@ -197,7 +206,16 @@ function changeLanguage(language) {
   if (!isLanguage(language)) return false;
   state.language = language;
   setI18nLanguage(language);
-  if (manager) manager.setLanguage(language);
+  if (manager) {
+    manager.setLanguage(language);
+    const active = manager.activeEntry();
+    for (const entry of manager.views.values()) {
+      if (entry && entry.tab) entry.tab.url = localizeDoomUrl(entry.tab.url, language);
+    }
+    if (active && /^clove:\/\/doom\/doom\.html/i.test(active.tab.url)) {
+      manager.loadURL(active.tab.id, active.tab.url);
+    }
+  }
   const label = language === 'en' ? 'English' : 'Español';
   state.status = t('idioma: {language}', { language: label });
   stateStore.saveState();
@@ -306,8 +324,11 @@ function cloveRequest(request, callback) {
 
   const id = parsed.hostname || 'local';
   const relative = decodeURIComponent(parsed.pathname || '/index.html').replace(/^[/\\]+/, '');
-  const base = path.join(packages.packagesDir, id);
-  const file = path.join(base, relative || 'index.html');
+  // DOOM lives inside Garlic itself, not in an installed clove package.
+  const base = id === 'doom'
+    ? path.join(__dirname, '..', '..', 'vendor', 'doom', 'web')
+    : path.join(packages.packagesDir, id);
+  const file = path.join(base, relative || (id === 'doom' ? 'doom.html' : 'index.html'));
 
   if (!file.startsWith(base)) {
     return callback({ statusCode: 403, mimeType: 'text/plain; charset=utf-8', data: t('Ruta fuera del paquete') });
